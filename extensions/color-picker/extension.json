@@ -6,14 +6,21 @@
   "author": { "name": "Daniel", "github": "ogdakke" },
   "categories": ["design"],
   "icon": "assets/icon.png",
-  "permissions": [],
+  "permissions": ["paste"],
   "preferences": [
     {
       "name": "format",
       "title": "Copy colors as",
       "type": "dropdown",
-      "options": ["hex", "rgb", "hsl", "oklch"],
+      "options": ["hex", "hex-lowercase", "hex-without-#", "rgb", "rgb-%", "hsl", "hsv", "oklch"],
       "default": "hex"
+    },
+    {
+      "name": "primary-action",
+      "title": "Return on a color",
+      "type": "dropdown",
+      "options": ["copy", "paste"],
+      "default": "copy"
     }
   ],
   "commands": [
@@ -28,6 +35,21 @@
       "title": "Picked Colors",
       "mode": "view",
       "keywords": ["history", "palette"]
+    },
+    {
+      "name": "convert",
+      "title": "Convert Color",
+      "mode": "view",
+      "keywords": ["hex", "rgb", "hsl", "oklch"],
+      "arguments": [
+        { "name": "color", "title": "#FF6363", "required": false }
+      ]
+    },
+    {
+      "name": "menu",
+      "title": "Colors in Menu Bar",
+      "mode": "menu-bar",
+      "interval": "1m"
     },
     {
       "name": "wheel",

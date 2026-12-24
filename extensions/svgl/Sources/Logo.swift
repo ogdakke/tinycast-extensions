@@ -51,10 +51,12 @@ struct Logo: Codable, Equatable, Sendable {
     let route: Artwork
     let wordmark: Artwork?
     let url: URL?
+    let brandURL: URL?
 
     private enum CodingKeys: String, CodingKey {
         case id, title, route, wordmark, url
         case categories = "category"
+        case brandURL = "brandUrl"
     }
 
     init(from decoder: any Decoder) throws {
@@ -67,10 +69,12 @@ struct Logo: Codable, Equatable, Sendable {
         route = try container.decode(Artwork.self, forKey: .route)
         wordmark = try container.decodeIfPresent(Artwork.self, forKey: .wordmark)
         url = try? container.decode(URL.self, forKey: .url)
+        brandURL = try? container.decode(URL.self, forKey: .brandURL)
     }
 
-    /// svgl's API serves the same file as a component.
-    static func component(of file: URL) -> URL {
-        URL(string: "https://api.svgl.app/svg/\(file.lastPathComponent)?framework=react")!
+    /// The logo's name in svgl's shadcn/ui registry.
+    var shadcnName: String {
+        title.folding(options: .diacriticInsensitive, locale: nil).lowercased()
+            .split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }.joined(separator: "-")
     }
 }

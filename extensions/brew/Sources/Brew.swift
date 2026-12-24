@@ -32,6 +32,19 @@ struct Brew: Sendable {
         try JSONDecoder().decode(BrewInfo.self, from: await output(of: ["info", "--json=v2", "--installed"])).packages
     }
 
+    /// Everything brew knows about one package.
+    func details(of package: Package) async throws -> BrewInfo {
+        try JSONDecoder().decode(
+            BrewInfo.self,
+            from: await output(of: ["info", "--json=v2", "--\(package.kind.rawValue)", package.name]))
+    }
+
+    /// The folder that holds an installed package's versions.
+    func folder(of package: Package) -> URL {
+        bin.deletingLastPathComponent().appending(path: package.kind == .formula ? "Cellar" : "Caskroom")
+            .appending(path: package.shortName)
+    }
+
     func upgrades() async throws -> [Package] {
         try JSONDecoder().decode(BrewOutdated.self, from: await output(of: ["outdated", "--json=v2"])).packages
     }

@@ -48,7 +48,7 @@ struct ServiceList: Command {
     private static func list(of services: [Service]) -> ExtensionUI.List {
         let refresh = ExtensionUI.Action(
             id: refresh, title: "Refresh", shortcut: .init(key: "r", modifiers: [.command]))
-        let items = services.map { service in
+        func item(for service: Service) -> ExtensionUI.List.Item {
             let verbs = service.isRunning ? ["stop", "restart"] : ["start"]
             return ExtensionUI.List.Item(
                 id: service.name, title: service.name, image: .symbol("gearshape.2"),
@@ -60,9 +60,12 @@ struct ServiceList: Command {
                 actions: verbs.map { .init(id: "\($0):\(service.name)", title: $0.capitalized) } + [refresh])
         }
         return .init(
-            sections: items.isEmpty ? [] : [.init(items: items)], searchPlaceholder: "Search services",
+            sections: [("Running", true), ("Stopped", false)].map { title, isRunning in
+                .init(title: title, items: services.filter { $0.isRunning == isRunning }.map(item))
+            }.filter { !$0.items.isEmpty },
+            searchPlaceholder: "Search services",
             emptyState: .init(
-                kind: items.isEmpty ? .noData : .noMatches,
-                title: items.isEmpty ? "No installed package has a service" : "No matching services"))
+                kind: services.isEmpty ? .noData : .noMatches,
+                title: services.isEmpty ? "No installed package has a service" : "No matching services"))
     }
 }

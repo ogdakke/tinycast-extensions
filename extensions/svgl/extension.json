@@ -7,7 +7,15 @@
   "categories": ["design", "developer-tools"],
   "icon": "assets/icon.png",
   "permissions": ["network"],
-  "preferences": [],
+  "preferences": [
+    {
+      "name": "package-manager",
+      "title": "Package manager for shadcn/ui commands",
+      "type": "dropdown",
+      "options": ["pnpm", "npm", "yarn", "bun"],
+      "default": "pnpm"
+    }
+  ],
   "commands": [
     {
       "name": "search",

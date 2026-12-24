@@ -5,11 +5,15 @@ import class ExtensionKit.Host
 
 struct StatusMenu: Command {
     let caffeine: Caffeine
+    let hidesWhenOff: Bool
 
     private static let durations = [15, 30, 60, 120, 240, 480]
 
     func show(on host: Host) async {
         let status = try? await caffeine.status()
+        if hidesWhenOff, let status, status.manual == nil, status.runningSchedule == nil {
+            return host.render(.menuBar(.hidden))
+        }
         host.render(.menuBar(Self.menu(manual: status?.manual, schedule: status?.runningSchedule)))
     }
 

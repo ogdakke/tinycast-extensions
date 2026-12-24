@@ -87,9 +87,13 @@ public struct StoredFile<Value: Codable & Sendable>: Sendable {
 
 public enum Web {
     public static func data(from url: URL) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(from: url)
+        try await data(for: URLRequest(url: url))
+    }
+
+    public static func data(for request: URLRequest) async throws -> Data {
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status) else {
-            throw Problem("\(url.host() ?? "The server") didn't answer as expected.")
+            throw Problem("\(request.url?.host() ?? "The server") didn't answer as expected.")
         }
         return data
     }

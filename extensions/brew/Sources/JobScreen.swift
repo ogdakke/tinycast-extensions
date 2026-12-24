@@ -18,7 +18,11 @@ actor JobScreen {
 
     /// Starts a job and opens its output.
     func start(_ title: String, _ arguments: [String], on host: Host, replacing: Bool = false) async throws {
-        _ = try Job.start(title, arguments, with: Brew(path: brewPath), in: folder)
+        try await start(title, steps: [arguments], on: host, replacing: replacing)
+    }
+
+    func start(_ title: String, steps: [[String]], on host: Host, replacing: Bool = false) async throws {
+        _ = try Job.start(title, steps, with: Brew(path: brewPath), in: folder)
         try await host.push(Self.id, replacing: replacing)
     }
 
@@ -51,7 +55,8 @@ actor JobScreen {
         case "terminal":
             let brew = try Brew(path: brewPath)
             try brew.openInTerminal(
-                ([brew.executable.path] + job.arguments).map(Brew.quoted).joined(separator: " "), folder: folder)
+                job.steps.map { ([brew.executable.path] + $0).map(Brew.quoted).joined(separator: " ") }
+                    .joined(separator: "\n"), folder: folder)
             _ = try? await host.request(.closePalette)
         default: return false
         }

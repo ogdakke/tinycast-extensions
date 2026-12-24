@@ -8,13 +8,13 @@ actor PaletteGenerator: Command {
 
     private let prompt: String
     private let history: StoredFile<[Color]>
-    private let format: Color.Format
+    private let copying: CopyStyle
     private var swatches: [(name: String, color: Color)] = []
 
-    init(prompt: String, history: StoredFile<[Color]>, format: Color.Format) {
+    init(prompt: String, history: StoredFile<[Color]>, copying: CopyStyle) {
         self.prompt = prompt
         self.history = history
-        self.format = format
+        self.copying = copying
     }
 
     func show(on host: Host) async {
@@ -31,13 +31,16 @@ actor PaletteGenerator: Command {
         guard case .action(let action) = input else { return }
         if action == Self.again { return await show(on: host) }
         let chosen = action == Self.copyAll ? swatches.map(\.color) : [Color(hex: String(action.suffix(7)))].compactMap(\.self)
-        let format = Color.Format(rawValue: String(action.prefix { $0 != ":" })) ?? format
-        guard let first = chosen.first else { return }
         // Reversed, so the first color ends up first.
         try? history.save(chosen.reversed().reduce(history.load() ?? []) { ColorHistory.adding($1, to: $0) })
-        await host.copy(
-            chosen.map { $0.text(as: format) }.joined(separator: "\n"),
-            hud: chosen.count == 1 ? "Copied \(first.text(as: format))" : "Copied \(chosen.count) colors")
+        do {
+            if try await copying.perform(action, on: host) { return }
+            await host.copy(
+                chosen.map { $0.text(as: copying.format) }.joined(separator: "\n"),
+                hud: "Copied \(chosen.count) colors")
+        } catch {
+            await host.showHUD(explain(error))
+        }
     }
 
     private func list() -> ExtensionUI.List {
@@ -46,9 +49,9 @@ actor PaletteGenerator: Command {
                 .init(
                     items: swatches.enumerated().map { index, swatch in
                         .init(
-                            id: String(index), title: swatch.name, subtitle: swatch.color.text(as: format),
+                            id: String(index), title: swatch.name, subtitle: swatch.color.text(as: copying.format),
                             image: swatch.color.image,
-                            actions: swatch.color.copyActions(first: format) + [
+                            actions: copying.actions(for: swatch.color) + [
                                 .init(id: Self.copyAll, title: "Copy All"),
                                 .init(
                                     id: Self.again, title: "Generate Again",

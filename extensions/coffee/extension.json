@@ -14,9 +14,39 @@
       "type": "checkbox",
       "default": true,
       "description": "When off, the display can sleep while the Mac stays awake."
+    },
+    {
+      "name": "keep-disk-on",
+      "title": "Keep the disk awake",
+      "type": "checkbox",
+      "default": true
+    },
+    {
+      "name": "hide-when-off",
+      "title": "Hide the menu bar icon while the Mac can sleep",
+      "type": "checkbox",
+      "default": false
     }
   ],
   "commands": [
+    {
+      "name": "caffeinate",
+      "title": "Caffeinate",
+      "mode": "no-view",
+      "keywords": ["coffee", "awake", "sleep"]
+    },
+    {
+      "name": "decaffeinate",
+      "title": "Decaffeinate",
+      "mode": "no-view",
+      "keywords": ["coffee", "sleep", "stop"]
+    },
+    {
+      "name": "blockers",
+      "title": "Show Sleep Blockers",
+      "mode": "view",
+      "keywords": ["coffee", "awake", "sleep", "assertions"]
+    },
     {
       "name": "toggle",
       "title": "Toggle Caffeinate",
@@ -29,16 +59,18 @@
       "mode": "no-view",
       "keywords": ["coffee", "awake", "sleep", "timer"],
       "arguments": [
-        { "name": "duration", "title": "45m, 2h, 1h30m", "required": true }
+        { "name": "hours", "title": "Hours", "required": false },
+        { "name": "minutes", "title": "Minutes", "required": false },
+        { "name": "seconds", "title": "Seconds", "required": false }
       ]
     },
     {
       "name": "until",
       "title": "Caffeinate Until",
-      "mode": "no-view",
+      "mode": "view",
       "keywords": ["coffee", "awake", "sleep", "timer"],
       "arguments": [
-        { "name": "time", "title": "17:30, 5pm", "required": true }
+        { "name": "time", "title": "17:30, 5pm", "required": false }
       ]
     },
     {

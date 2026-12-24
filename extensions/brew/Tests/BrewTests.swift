@@ -26,7 +26,7 @@ struct BrewTests {
         let json = """
             {"formulae": [{"name": "wget", "full_name": "wget", "desc": "Retriever",
                 "homepage": "https://www.gnu.org/software/wget/", "versions": {"stable": "1.25.0", "bottle": true},
-                "installed": [{"version": "1.24.5"}], "disabled": false}],
+                "installed": [{"version": "1.24.5", "installed_on_request": false}], "disabled": false}],
              "casks": [{"token": "zed", "full_token": "zed", "name": ["Zed"], "desc": null,
                 "homepage": "https://zed.dev/", "version": "0.200.0", "installed": "0.199.0"}]}
             """
@@ -34,9 +34,10 @@ struct BrewTests {
         #expect(packages.map(\.id) == ["formula/wget", "cask/zed"])
         #expect(packages.map(\.title) == ["wget", "Zed"])
         #expect(packages.map(\.installedVersion) == ["1.24.5", "0.199.0"])
+        #expect(packages.map(\.isDependency) == [true, nil])
     }
 
-    @Test func leavesOutAPinnedFormula() throws {
+    @Test func marksAPinnedFormula() throws {
         let json = """
             {"formulae": [
                 {"name": "node", "installed_versions": ["24.0.0"], "current_version": "25.0.0", "pinned": true},
@@ -44,7 +45,10 @@ struct BrewTests {
              "casks": [{"name": "zed", "installed_versions": ["0.199.0"], "current_version": "0.200.0"}]}
             """
         let packages = try JSONDecoder().decode(BrewOutdated.self, from: Data(json.utf8)).packages
-        #expect(packages.map(\.name) == ["wget", "zed"])
+        #expect(packages.map(\.isPinned) == [true, false, nil])
+        #expect(
+            PackageList.upgradeSteps(for: packages)
+                == [["upgrade", "--formula", "node", "wget"], ["upgrade", "--cask", "zed"]])
     }
 
     @Test func tidiesProgressBarsAndColors() {
@@ -118,17 +122,17 @@ struct BrewTests {
     @Test func aJobRecordsItsOutputAndStatus() async throws {
         let (brew, folder) = try fakeBrew(#"echo "$@"; exit 3"#)
         defer { try? FileManager.default.removeItem(at: folder) }
-        let job = try Job.start("Installing x", ["install", "--formula", "x"], with: brew, in: folder)
+        let job = try Job.start("Installing x", [["install", "--formula", "x"], ["cleanup"]], with: brew, in: folder)
         #expect(Job.last(in: folder) == job)
         #expect(try await waitForEnd(of: job, in: folder) == .ended(status: 3))
-        #expect(job.output(in: folder) == "install --formula x")
+        #expect(job.output(in: folder) == "install --formula x\ncleanup")
     }
 
     @Test func oneJobRunsAtATimeAndCanBeStopped() async throws {
         let (brew, folder) = try fakeBrew("exec sleep 30")
         defer { try? FileManager.default.removeItem(at: folder) }
-        let job = try Job.start("Upgrading", ["upgrade"], with: brew, in: folder)
-        #expect(throws: (any Error).self) { try Job.start("Another", ["upgrade"], with: brew, in: folder) }
+        let job = try Job.start("Upgrading", [["upgrade"], ["cleanup"]], with: brew, in: folder)
+        #expect(throws: (any Error).self) { try Job.start("Another", [["upgrade"]], with: brew, in: folder) }
         // The wrapper needs a moment to set its trap.
         try await Task.sleep(for: .milliseconds(300))
         job.stop()

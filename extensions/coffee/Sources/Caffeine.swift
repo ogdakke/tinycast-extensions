@@ -11,12 +11,12 @@ struct Caffeine: Sendable {
     static let manualID = UUID(uuidString: "6E4B0C1A-6B0E-4D0B-9C52-0B8C5F1E7A11")!
 
     let host: Host
-    let keepsDisplayOn: Bool
+    let modes: [ExtensionWire.PowerMode]
 
     func start(_ trigger: ExtensionWire.PowerTrigger, id: UUID = Self.manualID) async throws {
         let assertion = ExtensionWire.PowerAssertion(
             id: id, reason: "Caffeinated with Coffee",
-            modes: keepsDisplayOn ? [.idleSystem, .idleDisplay] : [.idleSystem], trigger: trigger)
+            modes: modes, trigger: trigger)
         try await host.request(.setPowerAssertion(assertion, generation: status().generation))
         await refreshMenu()
     }
@@ -24,6 +24,17 @@ struct Caffeine: Sendable {
     func stop(id: UUID = Self.manualID) async throws {
         try await host.request(.releasePowerAssertion(id: id, generation: status().generation))
         await refreshMenu()
+    }
+
+    /// Lets the Mac sleep, which also takes pausing the schedules that keep it awake now. Returns
+    /// the message to show.
+    func stopEverything() async throws -> String {
+        let status = try await status()
+        if status.manual != nil { try await stop() }
+        let running = status.schedules.filter { $0.endsAt != nil }
+        for schedule in running { try await start(schedule.paused(true).trigger, id: schedule.id) }
+        guard !running.isEmpty else { return "Your Mac can sleep again" }
+        return "Your Mac can sleep again. Paused: \(running.map(\.title).joined(separator: "; "))"
     }
 
     func apps() async throws -> [ExtensionWire.PowerApplication] {
@@ -39,14 +50,16 @@ struct Caffeine: Sendable {
         _ = try? await host.request(.invalidateMenuBar(command: "status"))
     }
 
-    /// Reads `45`, `45m`, `2h` and `1h30m`. A bare number is minutes.
-    static func seconds(in text: String) -> Int? {
-        let text = text.lowercased().filter { !$0.isWhitespace }
-        guard let match = text.wholeMatch(of: /(?:([0-9]{1,3})h)?(?:([0-9]{1,4})m?)?/) else { return nil }
-        let hours = match.1.flatMap { Int($0) } ?? 0
-        let minutes = match.2.flatMap { Int($0) } ?? 0
-        let seconds = hours * 3600 + minutes * 60
-        return seconds > 0 ? seconds : nil
+    /// The total, or nil unless every field that isn't empty is a whole number.
+    static func seconds(hours: String?, minutes: String?, seconds: String?) -> Int? {
+        var total = 0
+        for (text, unit) in [(hours, 3600), (minutes, 60), (seconds, 1)] {
+            let text = (text ?? "").trimmingCharacters(in: .whitespaces)
+            guard !text.isEmpty else { continue }
+            guard let count = Int(text), (0...100_000).contains(count) else { return nil }
+            total += count * unit
+        }
+        return total > 0 ? total : nil
     }
 
     /// The next time the clock reads `17:30`, `17.30`, `5pm` or `5`. Without am or pm, an hour up to

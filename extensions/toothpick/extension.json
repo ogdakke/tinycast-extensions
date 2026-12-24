@@ -16,6 +16,33 @@
       "keywords": ["toothpick", "connect", "disconnect", "airpods", "headphones"]
     },
     {
+      "name": "connect",
+      "title": "Connect Bluetooth Device",
+      "mode": "no-view",
+      "keywords": ["toothpick", "headphones"],
+      "arguments": [
+        { "name": "device", "title": "Name or address", "required": true }
+      ]
+    },
+    {
+      "name": "disconnect",
+      "title": "Disconnect Bluetooth Device",
+      "mode": "no-view",
+      "keywords": ["toothpick", "headphones"],
+      "arguments": [
+        { "name": "device", "title": "Name or address", "required": true }
+      ]
+    },
+    {
+      "name": "toggle",
+      "title": "Toggle Bluetooth Device",
+      "mode": "no-view",
+      "keywords": ["toothpick", "headphones"],
+      "arguments": [
+        { "name": "device", "title": "Name or address", "required": true }
+      ]
+    },
+    {
       "name": "toggle-favorite-1",
       "title": "Toggle Favorite Device 1",
       "mode": "no-view",

@@ -74,7 +74,7 @@ struct SetAudioDeviceTests {
         }
     }
 
-    @Test func choosingADeviceSetsItThenClosesThePalette() async throws {
+    @Test func choosingADeviceSetsItAndListsAgain() async throws {
         let tinycast = FakeTinycast()
         let running = run(tinycast)
         try tinycast.start("output")
@@ -88,7 +88,8 @@ struct SetAudioDeviceTests {
         try tinycast.expect(.audioOutputs, reply: Self.outputs)
         try tinycast.expect(.setAudioOutput(uid: "b:1"))
         try tinycast.expect(.showHUD("Sound output: AirPods"))
-        try tinycast.expect(.closePalette)
+        try tinycast.expect(.audioOutputs, reply: Self.outputs)
+        _ = try tinycast.expectList()
         try tinycast.send(.stop(.init(reason: .closed)))
         await running.value
     }

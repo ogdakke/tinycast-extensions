@@ -3,9 +3,22 @@ import Foundation
 /// An sRGB color.
 struct Color: Codable, Equatable, Sendable {
     enum Format: String, CaseIterable {
-        case hex, rgb, hsl, oklch
+        case hex
+        case lowercaseHex = "hex-lowercase"
+        case bareHex = "hex-without-#"
+        case rgb
+        case rgbPercent = "rgb-%"
+        case hsl, hsv, oklch
 
-        var title: String { self == .hex ? "Hex" : rawValue.uppercased() }
+        var title: String {
+            switch self {
+            case .hex: "Hex"
+            case .lowercaseHex: "Lowercase Hex"
+            case .bareHex: "Hex Without #"
+            case .rgbPercent: "RGB %"
+            default: rawValue.uppercased()
+            }
+        }
     }
 
     let red: UInt8
@@ -24,12 +37,57 @@ struct Color: Codable, Equatable, Sendable {
         self.init(red: UInt8(value >> 16), green: UInt8(value >> 8 & 0xFF), blue: UInt8(value & 0xFF))
     }
 
+    /// Reads hex with or without `#`, `rgb()` and `hsl()`.
+    init?(text: String) {
+        let text = text.trimmingCharacters(in: .whitespaces).lowercased()
+        let digits = text.hasPrefix("#") ? text.dropFirst() : text[...]
+        if digits.count == 3 || digits.count == 6, digits.allSatisfy(\.isHexDigit) {
+            self.init(hex: "#" + (digits.count == 3 ? digits.map { "\($0)\($0)" }.joined() : String(digits)))
+            return
+        }
+        guard let match = text.wholeMatch(of: /(rgb|hsl)a?\((.+)\)/) else { return nil }
+        let parts = match.2.split { ", /".contains($0) }.map(String.init)
+        let values = parts.compactMap { Double($0.replacing(/(%|deg)$/, with: "")) }
+        guard parts.count == values.count, (3...4).contains(values.count) else { return nil }
+        if match.1 == "hsl" {
+            self.init(hue: values[0], saturation: values[1] / 100, lightness: values[2] / 100)
+        } else {
+            let bytes = zip(parts, values).prefix(3).map { part, value in
+                Self.byte(part.hasSuffix("%") ? value / 100 : value / 255)
+            }
+            self.init(red: bytes[0], green: bytes[1], blue: bytes[2])
+        }
+    }
+
+    private init(hue: Double, saturation: Double, lightness: Double) {
+        let hue = (hue.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360)
+        let (saturation, lightness) = (min(max(saturation, 0), 1), min(max(lightness, 0), 1))
+        func channel(_ offset: Double) -> UInt8 {
+            let k = (offset + hue / 30).truncatingRemainder(dividingBy: 12)
+            let reach = saturation * min(lightness, 1 - lightness)
+            return Self.byte(lightness - reach * max(-1, min(k - 3, 9 - k, 1)))
+        }
+        self.init(red: channel(0), green: channel(8), blue: channel(4))
+    }
+
+    private static func byte(_ value: Double) -> UInt8 { UInt8((min(max(value, 0), 1) * 255).rounded()) }
+
     var hex: String { String(format: "#%02X%02X%02X", red, green, blue) }
 
     func text(as format: Format) -> String {
         switch format {
         case .hex: return hex
         case .rgb: return "rgb(\(red), \(green), \(blue))"
+        case .lowercaseHex: return hex.lowercased()
+        case .bareHex: return String(hex.dropFirst())
+        case .rgbPercent:
+            let (r, g, b) = components
+            return String(format: "rgb(%.0f%%, %.0f%%, %.0f%%)", r * 100, g * 100, b * 100)
+        case .hsv:
+            let high = max(red, green, blue)
+            let saturation = high == 0 ? 0 : 1 - Double(min(red, green, blue)) / Double(high)
+            return String(
+                format: "hsv(%.0f, %.0f%%, %.0f%%)", hsl.0, saturation * 100, Double(high) / 255 * 100)
         case .hsl:
             let (hue, saturation, lightness) = hsl
             return String(format: "hsl(%.0f, %.0f%%, %.0f%%)", hue, saturation * 100, lightness * 100)

@@ -5,16 +5,36 @@ import Testing
 @testable import coffee
 
 struct CoffeeTests {
-    @Test(arguments: [
-        ("45", 2700), ("45m", 2700), ("2h", 7200), ("1h30m", 5400), ("1h 30", 5400), (" 2H ", 7200),
-    ])
-    func readsADuration(_ text: String, _ seconds: Int) {
-        #expect(Caffeine.seconds(in: text) == seconds)
+    @Test func addsUpALength() {
+        #expect(Caffeine.seconds(hours: "1", minutes: " 30 ", seconds: nil) == 5400)
+        #expect(Caffeine.seconds(hours: "", minutes: "", seconds: "45") == 45)
+        #expect(Caffeine.seconds(hours: nil, minutes: nil, seconds: nil) == nil)
+        #expect(Caffeine.seconds(hours: "0", minutes: "0", seconds: "0") == nil)
+        #expect(Caffeine.seconds(hours: "1", minutes: "x", seconds: nil) == nil)
+        #expect(Caffeine.seconds(hours: "-1", minutes: "90", seconds: nil) == nil)
     }
 
-    @Test(arguments: ["", "0", "0h0m", "soon", "30s", "-5", "m", "99999"])
-    func refusesAnythingElse(_ text: String) {
-        #expect(Caffeine.seconds(in: text) == nil)
+    @Test func readsSleepBlockers() {
+        let text = """
+            Assertion status system-wide:
+               PreventUserIdleDisplaySleep    1
+            Listed by owning process:
+               pid 512(coreaudiod): [0x0001f] 00:12:34 PreventUserIdleSystemSleep named: "com.apple.audio.context"
+               pid 99(Google Chrome He): [0x2ab] 01:00:00 NoDisplaySleepAssertion named: "Playing video"
+               pid 100(powerd): [0x2ac] 01:00:00 UserIsActive named: "x"
+            """
+        let blockers = Blocker.read(text)
+        #expect(blockers.map(\.process) == ["coreaudiod", "Google Chrome He"])
+        #expect(blockers.map(\.blocksDisplay) == [false, true])
+    }
+
+    @Test func joinsADayAndATime() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        #expect(
+            UntilCommand.date("2026-01-05", "17:30", calendar: calendar)
+                == (try Date("2026-01-05T17:30:00Z", strategy: .iso8601)))
+        #expect(UntilCommand.date("", "17:30") == nil)
     }
 
     /// Afternoon in UTC: 2026-01-05 is a Monday.

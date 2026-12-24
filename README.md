@@ -5,12 +5,12 @@ Native extensions for [Tinycast](https://github.com/abue-ammar/tinycast), writte
 | Extension | Commands |
 | --- | --- |
 | [Brew](extensions/brew) | Search Homebrew, Installed Packages, Package Upgrades, Homebrew Services, Homebrew Taps, Homebrew Doctor |
-| [Coffee](extensions/coffee) | Toggle Caffeinate, Caffeinate For, Caffeinate Until, Caffeinate Schedules, Caffeinate While, Caffeinate Status |
-| [Color Picker](extensions/color-picker) | Pick Color, Picked Colors, Color Wheel, Generate Colors |
+| [Coffee](extensions/coffee) | Caffeinate, Decaffeinate, Toggle Caffeinate, Caffeinate For, Caffeinate Until, Caffeinate Schedules, Caffeinate While, Caffeinate Status, Show Sleep Blockers |
+| [Color Picker](extensions/color-picker) | Pick Color, Picked Colors, Convert Color, Colors in Menu Bar, Color Wheel, Generate Colors |
 | [Search MDN](extensions/search-mdn) | Search MDN |
 | [Set Audio Device](extensions/set-audio-device) | Set Output Device, Set Input Device |
 | [Svgl](extensions/svgl) | Search SVG Logos |
-| [Toothpick](extensions/toothpick) | Bluetooth Devices, Toggle Favorite Device 1 to 3 |
+| [Toothpick](extensions/toothpick) | Bluetooth Devices, Connect, Disconnect or Toggle Bluetooth Device, Toggle Favorite Device 1 to 3 |
 
 Release builds of Tinycast can't run native extensions yet. Until they can, these need **Tinycast
 Dev**, a debug build of Tinycast. It keeps its own settings, so it can sit beside the normal app.

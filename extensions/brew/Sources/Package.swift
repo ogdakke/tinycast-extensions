@@ -14,8 +14,13 @@ struct Package: Codable, Equatable, Sendable {
     /// The version brew would install now.
     let version: String?
     var installedVersion: String?
+    /// These two are only known for installed packages.
+    var isPinned: Bool? = nil
+    var isDependency: Bool? = nil
 
     var id: String { "\(kind.rawValue)/\(name)" }
+    /// Without the tap.
+    var shortName: String { name.split(separator: "/").last.map(String.init) ?? name }
 
     /// Best match first. Every word has to appear in the name, title or summary.
     static func search(_ packages: [Package], for query: String, limit: Int) -> [Package] {
@@ -48,6 +53,12 @@ struct BrewInfo: Decodable {
 
         struct Keg: Decodable {
             let version: String
+            let isOnRequest: Bool?
+
+            private enum CodingKeys: String, CodingKey {
+                case version
+                case isOnRequest = "installed_on_request"
+            }
         }
 
         let name: String
@@ -57,9 +68,14 @@ struct BrewInfo: Decodable {
         let versions: Versions
         let installed: [Keg]?
         let disabled: Bool?
+        let pinned: Bool?
+        let tap: String?
+        let license: String?
+        let dependencies: [String]?
+        let caveats: String?
 
         private enum CodingKeys: String, CodingKey {
-            case name, desc, homepage, versions, installed, disabled
+            case name, desc, homepage, versions, installed, disabled, pinned, tap, license, dependencies, caveats
             case fullName = "full_name"
         }
 
@@ -67,7 +83,8 @@ struct BrewInfo: Decodable {
             .init(
                 kind: .formula, name: fullName ?? name, title: name, summary: desc,
                 homepage: homepage.flatMap(URL.init), version: versions.stable,
-                installedVersion: installed?.last?.version)
+                installedVersion: installed?.last?.version, isPinned: pinned,
+                isDependency: installed?.last?.isOnRequest.map { !$0 })
         }
     }
 
@@ -80,16 +97,20 @@ struct BrewInfo: Decodable {
         let version: String?
         let installed: String?
         let disabled: Bool?
+        let pinned: Bool?
+        let tap: String?
+        let caveats: String?
 
         private enum CodingKeys: String, CodingKey {
-            case token, name, desc, homepage, version, installed, disabled
+            case token, name, desc, homepage, version, installed, disabled, pinned, tap, caveats
             case fullToken = "full_token"
         }
 
         var package: Package {
             .init(
                 kind: .cask, name: fullToken ?? token, title: name.first ?? token, summary: desc,
-                homepage: homepage.flatMap(URL.init), version: version, installedVersion: installed)
+                homepage: homepage.flatMap(URL.init), version: version, installedVersion: installed,
+                isPinned: pinned)
         }
     }
 
@@ -116,15 +137,12 @@ struct BrewOutdated: Decodable {
         func package(_ kind: Package.Kind) -> Package {
             .init(
                 kind: kind, name: name, title: name, summary: nil, homepage: nil, version: currentVersion,
-                installedVersion: installedVersions.last)
+                installedVersion: installedVersions.last, isPinned: pinned)
         }
     }
 
     let formulae: [Item]
     let casks: [Item]
 
-    /// A pinned formula stays where it is, so it isn't offered.
-    var packages: [Package] {
-        formulae.filter { $0.pinned != true }.map { $0.package(.formula) } + casks.map { $0.package(.cask) }
-    }
+    var packages: [Package] { formulae.map { $0.package(.formula) } + casks.map { $0.package(.cask) } }
 }

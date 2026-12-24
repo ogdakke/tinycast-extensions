@@ -10,17 +10,27 @@ struct Job: Codable, Equatable, Sendable {
     }
 
     let title: String
-    let arguments: [String]
+    /// One brew command each. A failed one doesn't stop the next.
+    let steps: [[String]]
     let processID: pid_t
 
     /// Passes SIGTERM on to brew, and records how it ended.
-    private static let wrapper = """
-        "$@" > "$JOB_LOG" 2>&1 < /dev/null &
-        child=$!
-        trap 'kill "$child"' TERM
-        wait "$child"
-        echo $? > "$JOB_STATUS"
+    private static func script(for steps: [[String]], brew: String) -> String {
         """
+        status=0
+        trap 'stopped=1; kill "$child"' TERM
+        run() {
+            [ -z "$stopped" ] || return
+            "$@" >> "$JOB_LOG" 2>&1 < /dev/null &
+            child=$!
+            wait "$child"
+            code=$?
+            [ "$code" = 0 ] || status=$code
+        }
+        \(steps.map { "run " + ([brew] + $0).map(Brew.quoted).joined(separator: " ") }.joined(separator: "\n"))
+        echo "$status" > "$JOB_STATUS"
+        """
+    }
 
     private static func file(in folder: URL) -> StoredFile<Job> { .init("job.json", in: folder) }
     private static func log(in folder: URL) -> URL { folder.appending(path: "job.log") }
@@ -28,7 +38,7 @@ struct Job: Codable, Equatable, Sendable {
 
     static func last(in folder: URL) -> Job? { file(in: folder).load() }
 
-    static func start(_ title: String, _ arguments: [String], with brew: Brew, in folder: URL) throws -> Job {
+    static func start(_ title: String, _ steps: [[String]], with brew: Brew, in folder: URL) throws -> Job {
         if let last = last(in: folder), last.state(in: folder) == .running {
             throw Problem("\(last.title) is still running.")
         }
@@ -36,7 +46,7 @@ struct Job: Codable, Equatable, Sendable {
         try Data().write(to: log(in: folder))
         let process = Process()
         process.executableURL = URL(filePath: "/bin/sh")
-        process.arguments = ["-c", wrapper, "sh", brew.executable.path] + arguments
+        process.arguments = ["-c", script(for: steps, brew: brew.executable.path)]
         process.environment = brew.environment.merging(
             ["JOB_LOG": log(in: folder).path, "JOB_STATUS": status(in: folder).path]) { $1 }
         // Its own pipes would break when this process goes.
@@ -44,7 +54,7 @@ struct Job: Codable, Equatable, Sendable {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         try process.run()
-        let job = Job(title: title, arguments: arguments, processID: process.processIdentifier)
+        let job = Job(title: title, steps: steps, processID: process.processIdentifier)
         try file(in: folder).save(job)
         return job
     }

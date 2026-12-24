@@ -9,6 +9,16 @@ struct BluetoothDevice: Equatable, Sendable {
     let name: String
     let isConnected: Bool
     let symbol: String
+
+    /// The device with this address or name, or else the first whose name contains the text.
+    static func best(for text: String, in devices: [BluetoothDevice]) -> BluetoothDevice? {
+        let text = text.trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { return nil }
+        let address = DeviceDetails.key(text)
+        return devices.first { DeviceDetails.key($0.address) == address }
+            ?? devices.first { $0.name.localizedCaseInsensitiveCompare(text) == .orderedSame }
+            ?? devices.first { $0.name.localizedCaseInsensitiveContains(text) }
+    }
 }
 
 /// Tinycast has no Bluetooth host call, so this goes straight to IOBluetooth, which wants one thread.
