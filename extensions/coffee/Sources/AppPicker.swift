@@ -1,5 +1,7 @@
 import AppKit
 import ExtensionKit
+// Foundation has a Host too.
+import class ExtensionKit.Host
 
 /// Lists the running apps; choosing one keeps the Mac awake until it quits.
 struct AppPicker: Command {

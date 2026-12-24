@@ -1,4 +1,6 @@
 import ExtensionKit
+// Foundation has a Host too.
+import class ExtensionKit.Host
 import Foundation
 
 /// The one power assertion this extension keeps. Tinycast holds it, so it outlives this process.

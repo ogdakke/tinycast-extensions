@@ -1,4 +1,6 @@
 import ExtensionKit
+// Foundation has a Host too.
+import class ExtensionKit.Host
 import Foundation
 
 struct StatusMenu: Command {
