@@ -17,7 +17,7 @@ struct DoctorReport: Decodable {
 
         var title: String {
             let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? "Problem"
-            return line.replacing(/^Warning: /, with: "")
+            return line.replacing(#/^Warning: /#, with: "")
         }
 
         var commands: [String] { remediation?.commands ?? [] }

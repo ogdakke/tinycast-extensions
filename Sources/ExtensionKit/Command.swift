@@ -44,7 +44,10 @@ public struct Action: Command {
 extension Host {
     /// Runs the command Tinycast asks for until it says stop. Messages are handled in order, so an
     /// action that arrived before `stop` completes. Images and previews load beside them.
-    public func run(_ command: (ExtensionWire.Start) -> (any Command)?) async {
+    ///
+    /// `command` is `@Sendable` because a closure in `main.swift` otherwise belongs to the main actor,
+    /// and one nested in it traps when it runs here.
+    public func run(_ command: @Sendable (ExtensionWire.Start) -> (any Command)?) async {
         var running: (any Command)?
         for await message in messages {
             switch message {
