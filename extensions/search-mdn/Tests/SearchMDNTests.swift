@@ -82,6 +82,43 @@ struct SearchMDNTests {
         #expect(Article.markdown(from: source, at: "/en-US/docs/Map") == expected)
     }
 
+    @Test func turnsHTMLIntoMarkdown() {
+        let source = """
+            Press <kbd>Esc</kbd> below 2<sup>53</sup>, not `<kbd>`.
+
+            <table class="properties">
+              <tbody>
+                <tr>
+                  <th scope="row">Permitted <br />content</th>
+                  <td><a
+                    href="/en-US/docs/Flow">Flow</a
+                  >, <code>&#x3C;p></code></td>
+                </tr>
+              </tbody>
+            </table>
+
+            <table>
+              <thead><tr><th>Sign</th><th>Meaning</th></tr></thead>
+              <tbody>
+                <tr><td rowspan="2"><code><em>x</em>|<em>y</em></code></td><td><p>Either</p></td></tr>
+                <tr><td>Both <pre class="hidden">a</pre
+                >{{EmbedLiveSample("a", 200, 40)}}</td></tr>
+              </tbody>
+            </table>
+            """
+        let expected = """
+            Press `Esc` below 2^53, not `<kbd>`.
+
+            - **Permitted content:** [Flow](https://developer.mozilla.org/en-US/docs/Flow), `<p>`
+
+            | Sign | Meaning |
+            | --- | --- |
+            | `x\\|y` | Either |
+            |  | Both |
+            """
+        #expect(Article.markdown(from: source, at: "/en-US/docs/Map") == expected)
+    }
+
     @Test func readsBrowserSupport() throws {
         let json = """
             {"doc": {"baseline": {"baseline": false, "support": {"chrome": "120", "safari": false}}}}
@@ -90,6 +127,7 @@ struct SearchMDNTests {
             try JSONDecoder().decode(Support.Page.self, from: Data(json.utf8)).doc.baseline)
         #expect(support.level == nil)
         #expect(support.versions == ["chrome": "120", "safari": nil])
-        #expect(support.metadata.count == 3)
+        // Baseline and all seven browsers: the ones MDN leaves out say No.
+        #expect(support.metadata.count == 8)
     }
 }

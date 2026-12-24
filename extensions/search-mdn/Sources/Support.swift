@@ -14,7 +14,7 @@ struct Support: Decodable {
     /// `high`, `low`, or nil when some main browser lacks the feature.
     let level: String?
     let since: String?
-    /// The first version by browser id, or nil without support.
+    /// The first version by browser id. One without support is missing or nil.
     let versions: [String: String?]
 
     private enum CodingKeys: String, CodingKey {
@@ -52,10 +52,15 @@ struct Support: Decodable {
             case "low": ("Newly available", .blue)
             default: ("Limited availability", .orange)
             }
-        return [.tags(label: "Baseline", values: [.init(title: title, color: color)])]
-            + (since.map { [.text(label: "Available since", value: $0)] } ?? [])
-            + Self.browsers.compactMap { id, name in
-                versions[id].map { .text(label: name, value: $0 ?? "No") }
-            }
+        var metadata: [ExtensionUI.Detail.Metadata] = [
+            .tags(label: "Baseline", values: [.init(title, color: color)])
+        ]
+        if let since { metadata.append(.text(label: "Available since", value: since)) }
+        guard !versions.isEmpty else { return metadata }
+        for (id, name) in Self.browsers {
+            // MDN leaves out a browser without support.
+            metadata.append(.text(label: name, value: versions[id].flatMap(\.self) ?? "No"))
+        }
+        return metadata
     }
 }

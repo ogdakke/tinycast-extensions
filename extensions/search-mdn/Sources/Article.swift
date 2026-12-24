@@ -51,16 +51,86 @@ enum Article {
     private static func prose(_ text: String, at path: String) -> String {
         let page = url(of: path + "/")
         return
-            text
+            withoutHTML(text)
             .replacing(/\{\{\s*([\w-]+)\s*(?:\((.*?)\))?\s*\}\}/) { match in
                 expand(match.1.lowercased(), match.2.map(arguments) ?? [])
             }
             .replacing(/> \[!([A-Z]+)\]/) { "> **\($0.1.capitalized):**" }
             // A definition: MDN writes it as a nested item that starts with a colon.
-            .replacing(/- : /, with: "- ")
+            .replacing(#/- : /#, with: "- ")
             .replacing(/\]\(((?:\/|#|\.)[^)\s]*|[^)\s:]+)\)/) { match in
                 "](\(URL(string: String(match.1), relativeTo: page)?.absoluteString ?? String(match.1)))"
             }
+    }
+
+    /// MDN writes its larger tables, and a few words, in HTML.
+    private static func withoutHTML(_ text: String) -> String {
+        inline(text.replacing(/(?s)<table.*?<\/table>/) { table(String($0.0)) })
+            .replacing(/<!--.*?-->/, with: "")
+    }
+
+    /// Leaves code alone, where a tag is the subject.
+    private static func inline(_ html: String) -> String {
+        html.replacing(/(`+)[^\n]*?\1|<kbd>(.*?)<\/kbd>|<sup>(\(?)|<\/?(?:sup|sub|i|em|b|strong|span|br|var|abbr)\b[^>\n]*>/) {
+            match in
+            if match.1 != nil { return String(match.0) }
+            if let key = match.2 { return "`\(key)`" }
+            // 2<sup>53</sup> isn't 253.
+            return match.3.map { $0.isEmpty ? "^" : " (" } ?? ""
+        }
+    }
+
+    private static func table(_ html: String) -> String {
+        // How many more rows the cell above reaches into, by column.
+        var spans: [Int: Int] = [:]
+        let rows = html.matches(of: /(?s)<tr.*?<\/tr>/).map { row in
+            var cells: [String] = []
+            for match in row.0.matches(of: /(?s)<t[hd]([^>]*)>(.*?)<\/t[hd]\s*>/) {
+                while let left = spans[cells.count], left > 0 {
+                    spans[cells.count] = left - 1
+                    cells.append("")
+                }
+                if let rows = match.1.firstMatch(of: /rowspan="([0-9]+)"/).flatMap({ Int($0.1) }) {
+                    spans[cells.count] = rows - 1
+                }
+                cells.append(cell(String(match.2)))
+            }
+            return (isHeader: !row.0.contains("<td"), cells: cells)
+        }
+        let caption = html.firstMatch(of: /(?s)<caption>(.*?)<\/caption>/).map { "**\(cell(String($0.1)))**\n\n" } ?? ""
+        let width = rows.map(\.cells.count).max() ?? 0
+        // Facts about the page, with a name beside each: a table would need a header they don't have.
+        if width == 2, rows.allSatisfy({ !$0.isHeader && $0.cells.count == 2 }) {
+            return caption + rows.map { "- **\($0.cells[0]):** \($0.cells[1])" }.joined(separator: "\n")
+        }
+        func line(_ cells: [String]) -> String {
+            let padded = cells + Array(repeating: "", count: width - cells.count)
+            return "| " + padded.map { $0.replacing("|", with: "\\|") }.joined(separator: " | ") + " |"
+        }
+        let header = rows.first?.isHeader == true ? rows[0].cells : []
+        let body = rows.dropFirst(header.isEmpty ? 0 : 1).map(\.cells)
+        return caption
+            + ([line(header), line(Array(repeating: "---", count: width))] + body.map(line)).joined(separator: "\n")
+    }
+
+    private static func cell(_ html: String) -> String {
+        let text =
+            html
+            // A demo and its hidden source.
+            .replacing(/(?s)<pre[^>]*hidden.*?<\/pre\s*>|\{\{\s*Embed\w*Sample.*?\}\}/, with: "")
+            // Before code is decoded, so a tag it shows stays.
+            .replacing("<li>", with: "• ")
+            .replacing(/<\/?(?:p|ul|ol|li|div)\b[^>]*>/, with: " ")
+            .replacing(/(?s)<(code|pre)[^>]*>(.*?)<\/\1\s*>/) { match in
+                // Markdown doesn't decode entities in code.
+                let code = match.2.replacing(/<[^>]*>/, with: "")
+                    .replacing(/&(?:#x3C|lt);/, with: "<").replacing("&gt;", with: ">").replacing("&amp;", with: "&")
+                return "`\(code)`"
+            }
+            .replacing(/(?s)<a\s[^>]*?href="([^"]*)"[^>]*>(.*?)<\/a\s*>/) {
+                "[\($0.2.trimmingCharacters(in: .whitespacesAndNewlines))](\($0.1))"
+            }
+        return text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
     private static func arguments(_ text: Substring) -> [String] {
@@ -86,7 +156,7 @@ enum Article {
         case "seecompattable": "> **Experimental.** Check browser support before you use it."
         case "non-standard_header": "> **Non-standard.** It may not work everywhere."
         case "securecontext_header": "> Works only in secure contexts (HTTPS)."
-        case "compat", "specifications", "cssinfo", "csssyntax": "*Open the page in your browser to see this part.*"
+        case "compat", "specifications", "cssinfo", "csssyntax", "embedlivesample", "embedghlivesample": "*Open the page in your browser to see this part.*"
         default: ""
         }
     }
