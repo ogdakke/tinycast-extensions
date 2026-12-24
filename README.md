@@ -26,7 +26,11 @@ An Apple silicon Mac with macOS 26 or later and Xcode 27.
 ```sh
 git clone https://github.com/abue-ammar/tinycast.git .upstream/tinycast
 git -C .upstream/tinycast checkout "$(cat TINYCAST_COMMIT)"
+git -C .upstream/tinycast apply "$PWD/patches/scroll-reading-views.patch"
 ```
+
+The patch is optional. It makes ↑ and ↓ scroll an extension's reading view, such as an MDN page.
+Without it those keys do nothing there. If Tinycast changes the same code, `git apply` refuses it.
 
 Create the signing identity in Tinycast's `docs/signing.md`, section 1, then build the app as its
 `docs/development.md` describes. In Tinycast Dev, open **Settings › Extensions** and turn on

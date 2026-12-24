@@ -1,0 +1,119 @@
+diff --git a/Tinycast/Features/Extensions/UI/Collections/ExtensionDetailView.swift b/Tinycast/Features/Extensions/UI/Collections/ExtensionDetailView.swift
+index f202ac2..ffe51b7 100644
+--- a/Tinycast/Features/Extensions/UI/Collections/ExtensionDetailView.swift
++++ b/Tinycast/Features/Extensions/UI/Collections/ExtensionDetailView.swift
+@@ -7,6 +7,7 @@ struct ExtensionDetailView: View {
+     let loadImage: (String) async -> String?
+     let openQuickLook: (() -> Void)?
+     var restoredOffset: CGFloat?
++    var scrollSteps = 0
+     var noteScroll: ((CGFloat) -> Void)?
+     @State private var showsInformation = true
+ 
+@@ -67,7 +68,8 @@ struct ExtensionDetailView: View {
+             }
+         }
+         if let noteScroll {
+-            content.modifier(ExtensionScrollOffset(restore: restoredOffset, noteOffset: noteScroll))
++            content.modifier(
++                ExtensionScrollOffset(restore: restoredOffset, steps: scrollSteps, noteOffset: noteScroll))
+         } else {
+             content
+         }
+diff --git a/Tinycast/Features/Extensions/UI/Collections/ExtensionScroll.swift b/Tinycast/Features/Extensions/UI/Collections/ExtensionScroll.swift
+index 7dadd59..012495d 100644
+--- a/Tinycast/Features/Extensions/UI/Collections/ExtensionScroll.swift
++++ b/Tinycast/Features/Extensions/UI/Collections/ExtensionScroll.swift
+@@ -56,17 +56,36 @@ struct ExtensionScroll: ViewModifier {
+ }
+ 
+ struct ExtensionScrollOffset: ViewModifier {
++    /// About three lines of text.
++    private static let step: CGFloat = 60
++
++    private struct Extent: Equatable {
++        var offset: CGFloat = 0
++        var maximum: CGFloat = 0
++    }
++
++    @Environment(\.metrics) private var metrics
+     let restore: CGFloat?
++    let steps: Int
+     let noteOffset: (CGFloat) -> Void
+     @State private var position = ScrollPosition()
++    @State private var extent = Extent()
+ 
+     func body(content: Content) -> some View {
+         content
+             .scrollPosition($position)
+-            .onScrollGeometryChange(for: CGFloat.self) {
+-                max(0, $0.contentOffset.y + $0.contentInsets.top)
+-            } action: { _, offset in
+-                noteOffset(offset)
++            .onScrollGeometryChange(for: Extent.self) {
++                let insets = $0.contentInsets.top + $0.contentInsets.bottom
++                return Extent(
++                    offset: max(0, $0.contentOffset.y + $0.contentInsets.top),
++                    maximum: max(0, $0.contentSize.height + insets - $0.containerSize.height))
++            } action: { old, new in
++                extent = new
++                if new.offset != old.offset { noteOffset(new.offset) }
++            }
++            .onChange(of: steps) { old, new in
++                let offset = extent.offset + CGFloat(new - old) * metrics.scaled(Self.step)
++                position.scrollTo(y: min(max(offset, 0), extent.maximum))
+             }
+             .onChange(of: restore, initial: true) { _, offset in
+                 if let offset { position.scrollTo(y: offset) }
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionScreen.swift b/Tinycast/Features/Extensions/UI/ExtensionScreen.swift
+index 5ef20bf..c922c11 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionScreen.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionScreen.swift
+@@ -173,6 +173,10 @@ struct ExtensionScreen: PaletteScreen {
+ 
+     /// A Grid moves by visual row and by cell; everything else by the palette's own step.
+     func move(_ delta: Int, axis: PaletteAxis, from selection: Int) -> Int? {
++        if case .detail? = ui, axis == .vertical {
++            session?.scrollDetail(by: delta)
++            return selection
++        }
+         guard case .grid(let grid)? = ui else { return nil }
+         let counts = grid.sections.map(\.items.count)
+         let count = counts.reduce(0, +)
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift b/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
+index f1c96f0..5c91090 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionScreenSession.swift
+@@ -82,6 +82,8 @@ final class ExtensionScreenSession {
+     private var backStack: [Frame] = []
+     private var collection: ExtensionCollectionSession?
+     private var previewLoad: PreviewLoad?
++    /// Every ↑ and ↓ pressed on a Detail, added up; the view scrolls by the change.
++    private(set) var detailScrollSteps = 0
+     @ObservationIgnored private var requestedPageSelection: (id: String, generation: UInt64)?
+     @ObservationIgnored private var narrowed: (query: String, ui: ExtensionUI)?
+     @ObservationIgnored private var sentSearch: (text: String, filterID: String?)? = ("", nil)
+@@ -383,6 +385,10 @@ final class ExtensionScreenSession {
+         formPicker = nil
+     }
+ 
++    func scrollDetail(by steps: Int) {
++        detailScrollSteps += steps
++    }
++
+     func noteScroll(_ anchor: ScrollAnchor?, on token: UUID?) {
+         guard token == run.screen?.token else { return }
+         scrollAnchor = anchor
+diff --git a/Tinycast/Features/Extensions/UI/ExtensionScreenView.swift b/Tinycast/Features/Extensions/UI/ExtensionScreenView.swift
+index 1146482..d268772 100644
+--- a/Tinycast/Features/Extensions/UI/ExtensionScreenView.swift
++++ b/Tinycast/Features/Extensions/UI/ExtensionScreenView.swift
+@@ -74,7 +74,7 @@ struct ExtensionScreenView: View {
+             || session?.quickLookTarget != nil:
+             ExtensionDetailView(
+                 detail: detail, bundle: bundle, loadImage: loadImage, openQuickLook: quickLookAction,
+-                restoredOffset: restoredOffset,
++                restoredOffset: restoredOffset, scrollSteps: session?.detailScrollSteps ?? 0,
+                 noteScroll: { session?.noteScroll(.offset($0), on: token) })
+         case .list, .grid, .detail:
+             empty(isLoading: session?.isLoading == true, state: session?.emptyState, loadImage: loadImage)
