@@ -1,0 +1,25 @@
+{
+  "id": "set-audio-device",
+  "name": "Set Audio Device",
+  "version": "0.1.0",
+  "description": "Switch the sound output or input device.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["system"],
+  "icon": "assets/icon.png",
+  "permissions": ["audio-output"],
+  "preferences": [],
+  "commands": [
+    {
+      "name": "output",
+      "title": "Set Output Device",
+      "mode": "view",
+      "keywords": ["audio", "sound", "speaker", "headphones"]
+    },
+    {
+      "name": "input",
+      "title": "Set Input Device",
+      "mode": "view",
+      "keywords": ["audio", "sound", "microphone", "mic"]
+    }
+  ]
+}
