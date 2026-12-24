@@ -1,23 +1,61 @@
 import ExtensionKit
 
-struct DeviceList: Command {
-    let favorites: Favorites
-
+/// Lists the paired devices, and follows them while it is open.
+actor DeviceList: Command {
+    private static let interval = Duration.seconds(1)
+    /// How many intervals pass between two looks at the battery levels.
+    private static let detailsEvery = 15
     private static let reconnectDelay = Duration.seconds(2)
     private static let refresh = "refresh"
 
+    private let favorites: Favorites
+    /// Nil when macOS wouldn't list them.
+    private var devices: [BluetoothDevice]?
+    private var details: [String: DeviceDetails] = [:]
+    private var watch: Task<Void, Never>?
+
+    init(favorites: Favorites) {
+        self.favorites = favorites
+    }
+
     func show(on host: Host) async {
         do {
-            let devices = try await Bluetooth.pairedDevices()
-            render(devices, details: [:], on: host)
-            // Battery levels take a moment, so the list comes first.
-            render(devices, details: await DeviceDetails.all(), on: host)
+            devices = try await Bluetooth.pairedDevices()
+            render(on: host)
         } catch {
+            devices = nil
             host.render(.failure("Couldn't list Bluetooth devices", error, retry: Self.refresh))
+        }
+        // Tinycast stops this process with the screen, which ends the watch.
+        if watch == nil { watch = Task { await follow(on: host) } }
+    }
+
+    /// Draws again only when something changed.
+    private func follow(on host: Host) async {
+        var untilDetails = 0
+        while !Task.isCancelled {
+            // After an error, the devices count as changed once macOS lists them again.
+            if let now = try? await Bluetooth.pairedDevices(), now != devices {
+                devices = now
+                render(on: host)
+                untilDetails = 0
+            }
+            if untilDetails == 0 {
+                // These take a moment, so the list comes first.
+                let now = await DeviceDetails.all()
+                if now != details {
+                    details = now
+                    render(on: host)
+                }
+                untilDetails = Self.detailsEvery
+            }
+            untilDetails -= 1
+            try? await Task.sleep(for: Self.interval)
         }
     }
 
-    private func render(_ devices: [BluetoothDevice], details: [String: DeviceDetails], on host: Host) {
+    private func render(on host: Host) {
+        guard let devices else { return }
         let favorites = favorites.addresses
         let starred = favorites.compactMap { address in devices.first { $0.address == address } }
         let others = devices.filter { !favorites.contains($0.address) }
