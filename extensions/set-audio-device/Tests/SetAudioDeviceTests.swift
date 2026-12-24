@@ -6,12 +6,12 @@ import Testing
 
 /// Plays Tinycast's side of the pipe.
 private final class FakeTinycast: Sendable {
-    let host: Host
+    let host: ExtensionKit.Host
     private let toExtension = Pipe()
     private let fromExtension = Pipe()
 
     init() {
-        host = Host(
+        host = ExtensionKit.Host(
             input: toExtension.fileHandleForReading, output: fromExtension.fileHandleForWriting)
     }
 
