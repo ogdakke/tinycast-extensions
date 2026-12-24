@@ -8,6 +8,8 @@ public protocol Command: Sendable {
     func handle(_ input: ExtensionWire.Input, on host: Host) async
     /// Takes a form's values. Throw a `Rejection` or any other error to keep the form open.
     func submit(_ action: String, _ values: [String: ExtensionUI.Form.Value], on host: Host) async throws
+    /// What to show beside the selected item of a list with `showsPreview`.
+    func preview(of item: String) async throws -> ExtensionUI.Detail?
     /// The picture for a `.deferred` image, as a path in the data folder.
     func image(for key: String) async -> String?
 }
@@ -17,6 +19,7 @@ extension Command {
     public func submit(
         _ action: String, _ values: [String: ExtensionUI.Form.Value], on host: Host
     ) async throws {}
+    public func preview(of item: String) async throws -> ExtensionUI.Detail? { nil }
     public func image(for key: String) async -> String? { nil }
 }
 
@@ -40,7 +43,7 @@ public struct Action: Command {
 
 extension Host {
     /// Runs the command Tinycast asks for until it says stop. Messages are handled in order, so an
-    /// action that arrived before `stop` completes. Images load beside them.
+    /// action that arrived before `stop` completes. Images and previews load beside them.
     public func run(_ command: (ExtensionWire.Start) -> (any Command)?) async {
         var running: (any Command)?
         for await message in messages {
@@ -72,6 +75,16 @@ extension Host {
                     Task {
                         let path = await running.image(for: key)
                         send(.image(.init(id: id, screenToken: event.screenToken, path: path)))
+                    }
+                } else if case .loadPreview(let request) = event.input {
+                    guard let request, let running else { continue }
+                    Task {
+                        let detail = try? await running.preview(of: request.itemID)
+                        send(
+                            .preview(
+                                .init(
+                                    request: request, screenToken: event.screenToken, detail: detail,
+                                    failed: detail == nil)))
                     }
                 } else {
                     await running?.handle(event.input, on: self)

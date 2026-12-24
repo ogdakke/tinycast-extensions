@@ -6,7 +6,7 @@ import Testing
 struct SearchMDNTests {
     @Test func escapesTheQuery() {
         #expect(
-            DocsSearch.url(for: "a & b").absoluteString
+            DocsSearch.url(for: "a & b", language: "en-US").absoluteString
                 == "https://developer.mozilla.org/api/v1/search?q=a%20%26%20b&locale=en-US")
     }
 
@@ -21,5 +21,75 @@ struct SearchMDNTests {
         let document = try #require(
             try JSONDecoder().decode(SearchResponse.self, from: Data(json.utf8)).documents.first)
         #expect(document.url?.absoluteString == "https://developer.mozilla.org/en-US/docs/Web/CSS/gap")
+    }
+
+    @Test func findsAPagesSource() {
+        #expect(
+            Article.source(of: "/en-US/docs/Web/CSS/Reference/Selectors/::before")?.absoluteString
+                == "https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/css/reference/selectors/_doublecolon_before/index.md")
+        #expect(
+            Article.source(of: "/fr/docs/Web/CSS/gap")?.absoluteString
+                == "https://raw.githubusercontent.com/mdn/translated-content/main/files/fr/web/css/gap/index.md")
+        #expect(Article.source(of: "/en-US/blog/x") == nil)
+    }
+
+    @Test func turnsASourceIntoPlainMarkdown() {
+        let source = """
+            ---
+            title: "Array: map()"
+            slug: x
+            ---
+
+            {{JSRef}}
+
+            See {{jsxref("Array/forEach", "forEach")}}, {{jsxref("Array/some")}}, {{ cssxref('gap') }},
+            {{HTMLElement("div")}} and {{Glossary("falsy")}} in [the guide](/en-US/docs/Guide#a) or [below](#b).
+
+            - `thisArg` {{optional_inline}}
+              - : A value.
+
+            > [!NOTE]
+            > Careful.
+
+            ```js-nolint interactive-example
+            {{kept}}
+            ```
+
+            ```css hidden
+            body {}
+            ```
+
+            {{Specifications}}
+            """
+        let expected = """
+            # Array: map()
+
+            See `forEach`, `Array.some`, `gap`,
+            `<div>` and falsy in [the guide](https://developer.mozilla.org/en-US/docs/Guide#a) or [below](https://developer.mozilla.org/en-US/docs/Map/#b).
+
+            - `thisArg` (optional)
+              - A value.
+
+            > **Note:**
+            > Careful.
+
+            ```js
+            {{kept}}
+            ```
+
+            *Open the page in your browser to see this part.*
+            """
+        #expect(Article.markdown(from: source, at: "/en-US/docs/Map") == expected)
+    }
+
+    @Test func readsBrowserSupport() throws {
+        let json = """
+            {"doc": {"baseline": {"baseline": false, "support": {"chrome": "120", "safari": false}}}}
+            """
+        let support = try #require(
+            try JSONDecoder().decode(Support.Page.self, from: Data(json.utf8)).doc.baseline)
+        #expect(support.level == nil)
+        #expect(support.versions == ["chrome": "120", "safari": nil])
+        #expect(support.metadata.count == 3)
     }
 }

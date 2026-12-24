@@ -2,12 +2,20 @@
   "id": "search-mdn",
   "name": "Search MDN",
   "version": "0.1.0",
-  "description": "Search the MDN Web Docs.",
+  "description": "Search and read the MDN Web Docs.",
   "author": { "name": "Daniel", "github": "ogdakke" },
   "categories": ["developer-tools"],
   "icon": "assets/icon.png",
   "permissions": ["network"],
-  "preferences": [],
+  "preferences": [
+    {
+      "name": "return-key",
+      "title": "Return key",
+      "type": "dropdown",
+      "options": ["read here", "open in browser"],
+      "default": "read here"
+    }
+  ],
   "commands": [
     {
       "name": "search",
