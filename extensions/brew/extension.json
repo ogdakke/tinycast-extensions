@@ -33,6 +33,24 @@
       "title": "Package Upgrades",
       "mode": "view",
       "keywords": ["brew", "homebrew", "outdated", "update", "upgrade"]
+    },
+    {
+      "name": "services",
+      "title": "Homebrew Services",
+      "mode": "view",
+      "keywords": ["brew", "start", "stop", "restart", "launchd"]
+    },
+    {
+      "name": "taps",
+      "title": "Homebrew Taps",
+      "mode": "view",
+      "keywords": ["brew", "tap", "untap", "trust"]
+    },
+    {
+      "name": "doctor",
+      "title": "Homebrew Doctor",
+      "mode": "view",
+      "keywords": ["brew", "problems", "fix"]
     }
   ]
 }

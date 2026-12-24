@@ -10,9 +10,11 @@ await host.run { start in
     return switch start.command {
     case "toggle":
         Action { _ in
-            guard try await caffeine.current() == nil else {
+            guard try await caffeine.status().manual == nil else {
                 try await caffeine.stop()
-                return "Your Mac can sleep again"
+                let schedule = try await caffeine.status().runningSchedule
+                return schedule?.endsAt.map { "Still awake on a schedule until \(Caffeine.clock($0))" }
+                    ?? "Your Mac can sleep again"
             }
             try await caffeine.start(.manual())
             return "Keeping your Mac awake"
@@ -27,6 +29,15 @@ await host.run { start in
             try await caffeine.start(.until(end))
             return "Awake until \(Caffeine.clock(end))"
         }
+    case "until":
+        Action { _ in
+            guard let end = Caffeine.date(at: start.arguments?["time"] ?? "") else {
+                throw Problem("Write a time such as 17:30 or 5pm.")
+            }
+            try await caffeine.start(.until(end))
+            return "Awake until \(Caffeine.clock(end))"
+        }
+    case "schedules": ScheduleList(caffeine: caffeine)
     case "while": AppPicker(caffeine: caffeine)
     case "status": StatusMenu(caffeine: caffeine)
     default: nil

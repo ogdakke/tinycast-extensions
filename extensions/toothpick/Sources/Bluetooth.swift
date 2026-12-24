@@ -1,5 +1,7 @@
 import CoreBluetooth
 import ExtensionKit
+// Foundation has a Host too.
+import class ExtensionKit.Host
 import IOBluetooth
 
 struct BluetoothDevice: Equatable, Sendable {
@@ -30,6 +32,18 @@ enum Bluetooth {
             $0.isConnected != $1.isConnected
                 ? $0.isConnected : $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
+    }
+
+    /// Connects or disconnects, or does whichever changes the device when `connected` is nil. Returns
+    /// the message to show.
+    static func toggle(_ address: String, to connected: Bool? = nil, on host: Host) async throws -> String {
+        guard let device = try pairedDevices().first(where: { $0.address == address }) else {
+            throw Problem("That device is no longer paired.")
+        }
+        let connects = connected ?? !device.isConnected
+        await host.showHUD(connects ? "Connecting to \(device.name)…" : "Disconnecting \(device.name)…")
+        try await setConnected(connects, address: address)
+        return connects ? "Connected to \(device.name)" : "Disconnected \(device.name)"
     }
 
     static func setConnected(_ connected: Bool, address: String) async throws {

@@ -77,20 +77,4 @@ struct Job: Codable, Equatable, Sendable {
             .suffix(lines).joined(separator: "\n")
             .trimmingCharacters(in: .newlines)
     }
-
-    /// Repeats the command where it can ask for a password.
-    func openInTerminal(with brew: Brew, in folder: URL) throws {
-        let command = ([brew.executable.path] + arguments).map(Self.quoted).joined(separator: " ")
-        let script = folder.appending(path: "brew.command")
-        try Data("#!/bin/sh\n\(command)\n".utf8).write(to: script)
-        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/open")
-        process.arguments = ["-a", "Terminal", script.path]
-        try process.run()
-    }
-
-    static func quoted(_ argument: String) -> String {
-        "'" + argument.replacing("'", with: #"'\''"#) + "'"
-    }
 }

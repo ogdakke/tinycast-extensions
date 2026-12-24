@@ -28,6 +28,21 @@
       "title": "Picked Colors",
       "mode": "view",
       "keywords": ["history", "palette"]
+    },
+    {
+      "name": "wheel",
+      "title": "Color Wheel",
+      "mode": "view",
+      "keywords": ["hue", "sample"]
+    },
+    {
+      "name": "generate",
+      "title": "Generate Colors",
+      "mode": "view",
+      "keywords": ["ai", "palette", "apple intelligence"],
+      "arguments": [
+        { "name": "prompt", "title": "Autumn in Helsinki", "required": true }
+      ]
     }
   ]
 }

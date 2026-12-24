@@ -4,13 +4,13 @@ Native extensions for [Tinycast](https://github.com/abue-ammar/tinycast), writte
 
 | Extension | Commands |
 | --- | --- |
-| [Brew](extensions/brew) | Search Homebrew, Installed Packages, Package Upgrades |
-| [Coffee](extensions/coffee) | Toggle Caffeinate, Caffeinate For, Caffeinate While, Caffeinate Status |
-| [Color Picker](extensions/color-picker) | Pick Color, Picked Colors |
+| [Brew](extensions/brew) | Search Homebrew, Installed Packages, Package Upgrades, Homebrew Services, Homebrew Taps, Homebrew Doctor |
+| [Coffee](extensions/coffee) | Toggle Caffeinate, Caffeinate For, Caffeinate Until, Caffeinate Schedules, Caffeinate While, Caffeinate Status |
+| [Color Picker](extensions/color-picker) | Pick Color, Picked Colors, Color Wheel, Generate Colors |
 | [Search MDN](extensions/search-mdn) | Search MDN |
 | [Set Audio Device](extensions/set-audio-device) | Set Output Device, Set Input Device |
 | [Svgl](extensions/svgl) | Search SVG Logos |
-| [Toothpick](extensions/toothpick) | Bluetooth Devices |
+| [Toothpick](extensions/toothpick) | Bluetooth Devices, Toggle Favorite Device 1 to 3 |
 
 Release builds of Tinycast can't run native extensions yet. Until they can, these need **Tinycast
 Dev**, a debug build of Tinycast. It keeps its own settings, so it can sit beside the normal app.
@@ -52,3 +52,8 @@ Pass an extension's id instead of `--all` to build one. `--link` puts the bundle
 ## License
 
 AGPL-3.0, the license of the Tinycast code in `Sources/TinycastProtocol`.
+
+The icons (`extensions/*/assets/icon.png`) come from the
+[Raycast extensions](https://github.com/raycast/extensions) these replace: `brew`, `coffee`,
+`color-picker`, `search-mdn`, `audio-device`, `svgl` and `toothpick`. They are under the
+[MIT license](LICENSES/raycast-extensions.txt). Product logos belong to their owners.

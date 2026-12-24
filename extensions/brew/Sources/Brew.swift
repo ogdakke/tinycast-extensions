@@ -45,7 +45,41 @@ struct Brew: Sendable {
         return Set(names(in: "Cellar").map { "formula/\($0)" } + names(in: "Caskroom").map { "cask/\($0)" })
     }
 
-    private func output(of arguments: [String]) async throws -> Data {
+    /// Runs a command that changes something quickly. Throws brew's own message when it fails.
+    func run(_ arguments: [String]) async throws {
+        let (data, status) = try await launch(arguments, includingErrors: true)
+        guard status != 0 else { return }
+        let lines = Job.tidy(String(decoding: data, as: UTF8.self), lines: 50).split(separator: "\n")
+        throw Problem((lines.first { $0.hasPrefix("Error: ") } ?? lines.last).map(String.init) ?? "brew failed.")
+    }
+
+    /// What a command prints. Its exit status says nothing: `outdated` and `doctor` exit with 1 when
+    /// they find something.
+    func output(of arguments: [String]) async throws -> Data {
+        let (data, _) = try await launch(arguments)
+        guard !data.isEmpty else { throw Problem("brew \(arguments[0]) failed. See Live Logs.") }
+        return data
+    }
+
+    /// Runs commands where they can ask for a password.
+    func openInTerminal(_ commands: String, folder: URL) throws {
+        let script = folder.appending(path: "brew.command")
+        try Data("#!/bin/sh\nexport PATH=\(Self.quoted(bin.path)):\"$PATH\"\n\(commands)\n".utf8).write(to: script)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: script.path)
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/open")
+        process.arguments = ["-a", "Terminal", script.path]
+        try process.run()
+    }
+
+    static func quoted(_ argument: String) -> String {
+        "'" + argument.replacing("'", with: #"'\''"#) + "'"
+    }
+
+    /// A Markdown code block. Four backticks, so brew's own text can't close it.
+    static func fenced(_ text: String) -> String { "````\n\(text)\n````" }
+
+    private func launch(_ arguments: [String], includingErrors: Bool = false) async throws -> (Data, Int32) {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -53,18 +87,14 @@ struct Brew: Sendable {
         process.standardInput = FileHandle.nullDevice
         let pipe = Pipe()
         process.standardOutput = pipe
+        if includingErrors { process.standardError = pipe }
         try process.run()
-        return try await withCheckedThrowingContinuation { continuation in
+        return await withCheckedContinuation { continuation in
             // Read off the cooperative pool: this blocks for as long as brew runs.
             Thread.detachNewThread {
                 let data = (try? pipe.fileHandleForReading.readToEnd()) ?? nil
                 process.waitUntilExit()
-                // Newer versions of `outdated` exit with 1 when something is outdated.
-                if let data, !data.isEmpty {
-                    continuation.resume(returning: data)
-                } else {
-                    continuation.resume(throwing: Problem("brew \(arguments[0]) failed. See Live Logs."))
-                }
+                continuation.resume(returning: (data ?? Data(), process.terminationStatus))
             }
         }
     }

@@ -12,15 +12,12 @@ struct ColorHistory: Command {
     }
 
     func show(on host: Host) async {
-        let formats = [format] + Color.Format.allCases.filter { $0 != format }
         let items = (file.load() ?? []).map { color in
             ExtensionUI.List.Item(
                 id: color.hex, title: color.text(as: format),
-                image: .symbol("circle.fill", tint: .init(red: color.red, green: color.green, blue: color.blue)),
+                image: color.image,
                 keywords: Color.Format.allCases.map { color.text(as: $0) },
-                actions: formats.map {
-                    .init(id: "\($0.rawValue):\(color.hex)", title: "Copy \($0.title)")
-                } + [
+                actions: color.copyActions(first: format) + [
                     .init(id: "remove:\(color.hex)", title: "Remove", role: .destructive),
                     .init(id: "clear", title: "Remove All", role: .destructive),
                 ])
@@ -62,5 +59,16 @@ struct ColorHistory: Command {
             await host.showHUD(explain(error))
         }
         await show(on: host)
+    }
+}
+
+extension Color {
+    var image: ExtensionUI.Image { .symbol("circle.fill", tint: .init(red: red, green: green, blue: blue)) }
+
+    /// One per format. The id is the format, a colon and the hex value.
+    func copyActions(first format: Format) -> [ExtensionUI.Action] {
+        ([format] + Format.allCases.filter { $0 != format }).map {
+            .init(id: "\($0.rawValue):\(hex)", title: "Copy \($0.title)")
+        }
     }
 }

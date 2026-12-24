@@ -6,12 +6,17 @@ public protocol Command: Sendable {
     /// without a screen does its work here and calls `finish`.
     func show(on host: Host) async
     func handle(_ input: ExtensionWire.Input, on host: Host) async
+    /// Takes a form's values. Throw a `Rejection` or any other error to keep the form open.
+    func submit(_ action: String, _ values: [String: ExtensionUI.Form.Value], on host: Host) async throws
     /// The picture for a `.deferred` image, as a path in the data folder.
     func image(for key: String) async -> String?
 }
 
 extension Command {
     public func handle(_ input: ExtensionWire.Input, on host: Host) async {}
+    public func submit(
+        _ action: String, _ values: [String: ExtensionUI.Form.Value], on host: Host
+    ) async throws {}
     public func image(for key: String) async -> String? { nil }
 }
 
@@ -50,7 +55,18 @@ extension Host {
             case .screen:
                 await running?.show(on: self)
             case .event(let event):
-                if case .loadImage(let id, let key) = event.input {
+                if case .submit(let action, let values) = event.input {
+                    var rejection: ExtensionUI.Form.Rejection?
+                    do {
+                        try await running?.submit(action, values, on: self)
+                    } catch {
+                        rejection = error as? ExtensionUI.Form.Rejection ?? .init(message: explain(error))
+                    }
+                    // Without a reply the form stays locked.
+                    if let id = event.actionToken {
+                        send(.formSubmission(.init(id: id, screenToken: event.screenToken, rejection: rejection)))
+                    }
+                } else if case .loadImage(let id, let key) = event.input {
                     // A nil key cancels a load, which still gets the reply from its own task.
                     guard let key, let running else { continue }
                     Task {

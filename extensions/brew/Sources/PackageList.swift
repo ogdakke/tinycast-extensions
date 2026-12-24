@@ -9,39 +9,39 @@ actor PackageList: Command {
     }
 
     private static let retry = "retry"
-    private static let showJob = "job"
     private static let resultLimit = 100
 
     private let screen: Screen
     private let brewPath: String?
-    private let folder: URL
+    private let jobs: JobScreen
     private let catalog: Catalog
     private var packages: [Package] = []
     private var installed: Set<String> = []
     private var query = ""
     private var hasLoaded = false
-    /// Set while the screen shows a job's output.
-    private var job: Job?
-    private var follow: Task<Void, Never>?
 
-    init(screen: Screen, brewPath: String?, dataFolder: URL) {
+    init(screen: Screen, brewPath: String?, jobs: JobScreen, dataFolder: URL) {
         self.screen = screen
         self.brewPath = brewPath
-        folder = dataFolder
+        self.jobs = jobs
         catalog = Catalog(file: StoredFile("catalog.json", in: dataFolder))
     }
 
     func show(on host: Host) async {
-        if job != nil { return renderJob(on: host) }
+        if await jobs.show(on: host) {
+            // The job changes what is installed.
+            hasLoaded = false
+            return
+        }
         if !hasLoaded {
-            host.render(.list(list(isLoading: true)))
+            host.render(.list(await list(isLoading: true)))
             do {
                 try await load()
             } catch {
                 return host.render(.failure("Homebrew didn't answer", error, retry: Self.retry))
             }
         }
-        host.render(.list(list()))
+        host.render(.list(await list()))
     }
 
     private func load() async throws {
@@ -59,7 +59,7 @@ actor PackageList: Command {
     func handle(_ input: ExtensionWire.Input, on host: Host) async {
         switch input {
         case .search(let text, _):
-            guard job == nil, screen == .search, text != query else { return }
+            guard host.screen == nil, screen == .search, text != query else { return }
             query = text
             await show(on: host)
         case .action(let action):
@@ -76,26 +76,13 @@ actor PackageList: Command {
     // MARK: Actions
 
     private func perform(_ action: String, on host: Host) async throws {
+        if try await jobs.handle(action, on: host) { return }
         switch action {
-        case Self.retry, "back":
-            follow?.cancel()
-            job = nil
+        case Self.retry:
             hasLoaded = false
             await show(on: host)
-        case Self.showJob:
-            guard let last = Job.last(in: folder) else { return }
-            watch(last, on: host)
-        case "stop":
-            job?.stop()
-        case "copy-output":
-            guard let job else { return }
-            await host.copy(job.output(in: folder), hud: "Copied output")
-        case "terminal":
-            guard let job else { return }
-            try job.openInTerminal(with: Brew(path: brewPath), in: folder)
-            _ = try? await host.request(.closePalette)
         case "upgrade-all":
-            try start("Upgrading everything", ["upgrade"], on: host)
+            try await jobs.start("Upgrading everything", ["upgrade"], on: host)
         default:
             let parts = action.split(separator: ":", maxSplits: 1).map(String.init)
             guard parts.count == 2, let package = packages.first(where: { $0.id == parts[1] }) else { return }
@@ -107,16 +94,16 @@ actor PackageList: Command {
         let target = ["--\(package.kind.rawValue)", package.name]
         switch verb {
         case "install":
-            try start("Installing \(package.title)", ["install"] + target, on: host)
+            try await jobs.start("Installing \(package.title)", ["install"] + target, on: host)
         case "upgrade":
-            try start("Upgrading \(package.title)", ["upgrade"] + target, on: host)
+            try await jobs.start("Upgrading \(package.title)", ["upgrade"] + target, on: host)
         case "uninstall":
             let confirmed = try await host.request(
                 .confirm(
                     title: "Uninstall \(package.title)?", message: "This runs brew uninstall \(package.name).",
                     destructiveLabel: "Uninstall"))
             guard confirmed == .bool(true) else { return }
-            try start("Uninstalling \(package.title)", ["uninstall"] + target, on: host)
+            try await jobs.start("Uninstalling \(package.title)", ["uninstall"] + target, on: host)
         case "copy":
             await host.copy(package.name, hud: "Copied \(package.name)")
         case "open":
@@ -126,61 +113,12 @@ actor PackageList: Command {
         }
     }
 
-    private func start(_ title: String, _ arguments: [String], on host: Host) throws {
-        watch(try Job.start(title, arguments, with: Brew(path: brewPath), in: folder), on: host)
-    }
-
-    /// Shows a job's output and keeps it current until the job ends.
-    private func watch(_ job: Job, on host: Host) {
-        self.job = job
-        follow?.cancel()
-        follow = Task {
-            while !Task.isCancelled {
-                renderJob(on: host)
-                guard job.state(in: folder) == .running else { return }
-                try? await Task.sleep(for: .milliseconds(500))
-            }
-        }
-    }
-
     // MARK: Drawing
 
-    private func renderJob(on host: Host) {
-        guard let job else { return }
-        let state = job.state(in: folder)
-        let output = job.output(in: folder)
-        let heading =
-            switch state {
-            case .running: "\(job.title)…"
-            case .ended(0): "\(job.title): done"
-            case .ended: "\(job.title): failed"
-            }
-        let copy = ExtensionUI.Action(id: "copy-output", title: "Copy Output")
-        let back = ExtensionUI.Action(id: "back", title: "Back to Packages")
-        let terminal = ExtensionUI.Action(id: "terminal", title: "Try Again in Terminal")
-        host.render(
-            .detail(
-                .init(
-                    // Four backticks, so brew's own output can't close the block.
-                    markdown: "### \(heading)\n\n````\n\(output)\n````",
-                    isLoading: state == .running,
-                    actions: state == .running
-                        ? [copy, .init(id: "stop", title: "Stop", role: .destructive)]
-                        : state == .ended(status: 0) ? [back, copy] : [terminal, back, copy])))
-    }
-
-    private func list(isLoading: Bool = false) -> ExtensionUI.List {
+    private func list(isLoading: Bool = false) async -> ExtensionUI.List {
         let shown =
             screen == .search ? Package.search(packages, for: query, limit: Self.resultLimit) : packages
-        var sections: [ExtensionUI.List.Section] = []
-        if let job = Job.last(in: folder), job.state(in: folder) == .running {
-            sections.append(
-                .init(items: [
-                    .init(
-                        id: Self.showJob, title: "\(job.title)…", image: .symbol("hourglass"),
-                        actions: [.init(id: Self.showJob, title: "Show Output")])
-                ]))
-        }
+        var sections = await jobs.row
         for (kind, title) in [(Package.Kind.formula, "Formulae"), (.cask, "Casks")] {
             let items = shown.filter { $0.kind == kind }.map(item)
             if !items.isEmpty { sections.append(.init(title: title, items: items)) }

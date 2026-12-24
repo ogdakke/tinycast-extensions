@@ -9,7 +9,7 @@ public final class Host: Sendable {
     private struct State {
         var lastRequestID = 0
         var revision = 0
-        var screenToken: UUID?
+        var screen: ExtensionWire.Screen?
         var isClosed = false
         var waiting: [Int: CheckedContinuation<ExtensionWire.Value?, any Error>] = [:]
     }
@@ -36,12 +36,26 @@ public final class Host: Sendable {
         return Host(input: .standardInput, output: output)
     }
 
+    /// The screen the last `push` opened, or nil on the command's first one.
+    public var screen: String? { state.withLock { $0.screen?.id } }
+
+    /// Opens another screen of this command. Tinycast then asks for it, and Escape leads back.
+    public func push(_ screen: String, replacing: Bool = false) async throws {
+        let origin = state.withLock { $0.screen?.token }
+        try await request(.navigate(screen: screen, replacing: replacing, origin: origin))
+    }
+
+    public func pop() async throws {
+        let origin = state.withLock { $0.screen?.token }
+        try await request(.popScreen(origin: origin))
+    }
+
     public func render(_ ui: ExtensionUI) {
         // Written under the lock, so revisions reach Tinycast in order.
         state.withLock { state in
             state.revision += 1
             write(
-                .render(.init(revision: state.revision, ui: ui, screenToken: state.screenToken)))
+                .render(.init(revision: state.revision, ui: ui, screenToken: state.screen?.token)))
         }
     }
 
@@ -111,7 +125,7 @@ public final class Host: Sendable {
             waiter?.resume(with: reply.result.mapError { $0 as any Error })
         case .screen(let screen):
             // Tinycast drops a render that carries another screen's token.
-            state.withLock { $0.screenToken = screen.token }
+            state.withLock { $0.screen = screen }
             continuation.yield(message)
         default:
             continuation.yield(message)

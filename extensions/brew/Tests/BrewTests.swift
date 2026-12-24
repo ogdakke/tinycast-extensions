@@ -1,3 +1,4 @@
+import ExtensionKit
 import Foundation
 import Testing
 
@@ -51,7 +52,50 @@ struct BrewTests {
     }
 
     @Test func quotesForTheShell() {
-        #expect(Job.quoted("it's") == #"'it'\''s'"#)
+        #expect(Brew.quoted("it's") == #"'it'\''s'"#)
+    }
+
+    @Test func readsTaps() throws {
+        let json = """
+            [{"name": "user/tools", "installed": true, "official": false, "trusted": false,
+              "formula_names": ["user/tools/x"], "cask_tokens": [], "remote": "https://github.com/user/homebrew-tools"},
+             {"name": "homebrew/core", "installed": false, "official": true, "formula_names": [],
+              "cask_tokens": [], "remote": null}]
+            """
+        let taps = try JSONDecoder().decode([Tap].self, from: Data(json.utf8))
+        #expect(taps.map(\.trusted) == [false, nil])
+        #expect(taps[0].formulaNames == ["user/tools/x"])
+    }
+
+    @Test func checksANewTap() throws {
+        let tap = try TapList.newTap(from: ["name": .text(" user/tools "), "url": .text("")])
+        #expect(tap.name == "user/tools" && tap.url == nil)
+        for values: [String: ExtensionUI.Form.Value] in [
+            ["name": .text("tools")], ["name": .text("--force/x")], ["name": .text("a/b/c")],
+            ["name": .text("user/tools"), "url": .text("ssh://example.com/x")],
+        ] {
+            #expect(throws: ExtensionUI.Form.Rejection.self) { try TapList.newTap(from: values) }
+        }
+    }
+
+    @Test func readsADoctorReport() throws {
+        let json = """
+            {"tier": "unsupported", "findings": [
+                {"text": "Warning: You have unlinked kegs.\\n  wget\\n", "tier": 1, "affects": ["wget"], "links": [],
+                 "remediation": {"commands": ["brew link wget"], "text": "Run `brew link`"}},
+                {"text": "Old macOS", "tier": 2, "affects": [], "links": ["https://docs.brew.sh"], "remediation": null}]}
+            """
+        let findings = try JSONDecoder().decode(DoctorReport.self, from: Data(json.utf8)).findings
+        #expect(findings.map(\.title) == ["You have unlinked kegs.", "Old macOS"])
+        #expect(findings.map(\.commands) == [["brew link wget"], []])
+    }
+
+    @Test func aFailedCommandThrowsBrewsMessage() async throws {
+        let (brew, folder) = try fakeBrew("echo working; echo 'Error: No such keg' >&2; exit 1")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        await #expect { try await brew.run(["services", "start", "x"]) } throws: {
+            $0.localizedDescription == "Error: No such keg"
+        }
     }
 
     /// A stand-in brew, so nothing on this Mac changes.

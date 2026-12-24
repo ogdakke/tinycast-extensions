@@ -33,6 +33,21 @@
       ]
     },
     {
+      "name": "until",
+      "title": "Caffeinate Until",
+      "mode": "no-view",
+      "keywords": ["coffee", "awake", "sleep", "timer"],
+      "arguments": [
+        { "name": "time", "title": "17:30, 5pm", "required": true }
+      ]
+    },
+    {
+      "name": "schedules",
+      "title": "Caffeinate Schedules",
+      "mode": "view",
+      "keywords": ["coffee", "awake", "sleep", "weekdays"]
+    },
+    {
       "name": "while",
       "title": "Caffeinate While",
       "mode": "view",

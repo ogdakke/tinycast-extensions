@@ -14,6 +14,24 @@
       "title": "Bluetooth Devices",
       "mode": "view",
       "keywords": ["toothpick", "connect", "disconnect", "airpods", "headphones"]
+    },
+    {
+      "name": "toggle-favorite-1",
+      "title": "Toggle Favorite Device 1",
+      "mode": "no-view",
+      "keywords": ["toothpick", "bluetooth", "connect", "disconnect"]
+    },
+    {
+      "name": "toggle-favorite-2",
+      "title": "Toggle Favorite Device 2",
+      "mode": "no-view",
+      "keywords": ["toothpick", "bluetooth", "connect", "disconnect"]
+    },
+    {
+      "name": "toggle-favorite-3",
+      "title": "Toggle Favorite Device 3",
+      "mode": "no-view",
+      "keywords": ["toothpick", "bluetooth", "connect", "disconnect"]
     }
   ]
 }
