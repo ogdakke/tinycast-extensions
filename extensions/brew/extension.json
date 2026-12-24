@@ -1,0 +1,38 @@
+{
+  "id": "brew",
+  "name": "Brew",
+  "version": "0.1.0",
+  "description": "Search, install, upgrade and uninstall Homebrew formulae and casks.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["developer-tools"],
+  "icon": "assets/icon.png",
+  "permissions": ["network"],
+  "preferences": [
+    {
+      "name": "brew-path",
+      "title": "Path to brew",
+      "type": "text",
+      "description": "Leave empty to use the standard location."
+    }
+  ],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search Homebrew",
+      "mode": "view",
+      "keywords": ["brew", "install", "formula", "cask"]
+    },
+    {
+      "name": "installed",
+      "title": "Installed Packages",
+      "mode": "view",
+      "keywords": ["brew", "homebrew", "uninstall", "formula", "cask"]
+    },
+    {
+      "name": "upgrades",
+      "title": "Package Upgrades",
+      "mode": "view",
+      "keywords": ["brew", "homebrew", "outdated", "update", "upgrade"]
+    }
+  ]
+}

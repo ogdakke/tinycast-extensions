@@ -1,0 +1,19 @@
+{
+  "id": "svgl",
+  "name": "Svgl",
+  "version": "0.1.0",
+  "description": "Find a brand's SVG logo on svgl.app and copy it.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["design", "developer-tools"],
+  "icon": "assets/icon.png",
+  "permissions": ["network"],
+  "preferences": [],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search SVG Logos",
+      "mode": "view",
+      "keywords": ["svgl", "icon", "brand"]
+    }
+  ]
+}

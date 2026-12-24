@@ -1,0 +1,19 @@
+{
+  "id": "search-mdn",
+  "name": "Search MDN",
+  "version": "0.1.0",
+  "description": "Search the MDN Web Docs.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["developer-tools"],
+  "icon": "assets/icon.png",
+  "permissions": ["network"],
+  "preferences": [],
+  "commands": [
+    {
+      "name": "search",
+      "title": "Search MDN",
+      "mode": "view",
+      "keywords": ["mozilla", "docs", "javascript", "css", "html"]
+    }
+  ]
+}

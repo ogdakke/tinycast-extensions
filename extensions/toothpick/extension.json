@@ -1,0 +1,19 @@
+{
+  "id": "toothpick",
+  "name": "Toothpick",
+  "version": "0.1.0",
+  "description": "Connect and disconnect paired Bluetooth devices.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["system"],
+  "icon": "assets/icon.png",
+  "permissions": [],
+  "preferences": [],
+  "commands": [
+    {
+      "name": "devices",
+      "title": "Bluetooth Devices",
+      "mode": "view",
+      "keywords": ["toothpick", "connect", "disconnect", "airpods", "headphones"]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "coffee",
+  "name": "Coffee",
+  "version": "0.1.0",
+  "description": "Keep your Mac awake for a while, until you say stop, or while an app runs.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["system"],
+  "icon": "assets/icon.png",
+  "permissions": ["power-assertions"],
+  "preferences": [
+    {
+      "name": "keep-display-on",
+      "title": "Keep the display on",
+      "type": "checkbox",
+      "default": true,
+      "description": "When off, the display can sleep while the Mac stays awake."
+    }
+  ],
+  "commands": [
+    {
+      "name": "toggle",
+      "title": "Toggle Caffeinate",
+      "mode": "no-view",
+      "keywords": ["coffee", "awake", "sleep", "decaffeinate"]
+    },
+    {
+      "name": "for",
+      "title": "Caffeinate For",
+      "mode": "no-view",
+      "keywords": ["coffee", "awake", "sleep", "timer"],
+      "arguments": [
+        { "name": "duration", "title": "45m, 2h, 1h30m", "required": true }
+      ]
+    },
+    {
+      "name": "while",
+      "title": "Caffeinate While",
+      "mode": "view",
+      "keywords": ["coffee", "awake", "sleep", "app"]
+    },
+    {
+      "name": "status",
+      "title": "Caffeinate Status",
+      "mode": "menu-bar",
+      "interval": "1m"
+    }
+  ]
+}

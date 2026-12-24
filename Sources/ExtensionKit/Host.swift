@@ -46,7 +46,11 @@ public final class Host: Sendable {
     }
 
     public func finish(hud: String? = nil) {
-        state.withLock { _ in write(.finish(.init(hud: hud))) }
+        send(.finish(.init(hud: hud)))
+    }
+
+    func send(_ message: ExtensionWire.ToMainApp) {
+        state.withLock { _ in write(message) }
     }
 
     @discardableResult

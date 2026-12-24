@@ -1,0 +1,33 @@
+{
+  "id": "color-picker",
+  "name": "Color Picker",
+  "version": "0.1.0",
+  "description": "Pick a color anywhere on screen and copy it in the format you use.",
+  "author": { "name": "Daniel", "github": "ogdakke" },
+  "categories": ["design"],
+  "icon": "assets/icon.png",
+  "permissions": [],
+  "preferences": [
+    {
+      "name": "format",
+      "title": "Copy colors as",
+      "type": "dropdown",
+      "options": ["hex", "rgb", "hsl", "oklch"],
+      "default": "hex"
+    }
+  ],
+  "commands": [
+    {
+      "name": "pick",
+      "title": "Pick Color",
+      "mode": "no-view",
+      "keywords": ["eyedropper", "sample"]
+    },
+    {
+      "name": "colors",
+      "title": "Picked Colors",
+      "mode": "view",
+      "keywords": ["history", "palette"]
+    }
+  ]
+}

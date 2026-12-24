@@ -4,7 +4,13 @@ Native extensions for [Tinycast](https://github.com/abue-ammar/tinycast), writte
 
 | Extension | Commands |
 | --- | --- |
+| [Brew](extensions/brew) | Search Homebrew, Installed Packages, Package Upgrades |
+| [Coffee](extensions/coffee) | Toggle Caffeinate, Caffeinate For, Caffeinate While, Caffeinate Status |
+| [Color Picker](extensions/color-picker) | Pick Color, Picked Colors |
+| [Search MDN](extensions/search-mdn) | Search MDN |
 | [Set Audio Device](extensions/set-audio-device) | Set Output Device, Set Input Device |
+| [Svgl](extensions/svgl) | Search SVG Logos |
+| [Toothpick](extensions/toothpick) | Bluetooth Devices |
 
 Release builds of Tinycast can't run native extensions yet. Until they can, these need **Tinycast
 Dev**, a debug build of Tinycast. It keeps its own settings, so it can sit beside the normal app.
@@ -30,10 +36,10 @@ Create the signing identity in Tinycast's `docs/signing.md`, section 1, then bui
 
 ```sh
 swift test
-./scripts/pack.sh set-audio-device --link
+./scripts/pack.sh --all --link
 ```
 
-`--link` puts the bundle in Tinycast Dev's developer folder. Run the script again after a change.
+Pass an extension's id instead of `--all` to build one. `--link` puts the bundles in Tinycast Dev's developer folder. Run the script again after a change.
 
 ## Layout
 

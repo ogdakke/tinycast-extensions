@@ -19,13 +19,7 @@ struct DevicePicker: Command {
             host.render(.list(list(of: try await devices.all())))
         } catch {
             host.render(
-                .list(
-                    .init(
-                        sections: [],
-                        emptyState: .init(
-                            kind: .failure, title: "Couldn't list \(direction.rawValue) devices",
-                            message: Self.message(for: error),
-                            action: .init(id: Self.refresh, title: "Try Again")))))
+                .failure("Couldn't list \(direction.rawValue) devices", error, retry: Self.refresh))
         }
     }
 
@@ -42,11 +36,9 @@ struct DevicePicker: Command {
         do {
             let name = try await devices.all().first { $0.uid == uid }?.name
             try await devices.select(uid: uid)
-            // Closing the palette stops this process, so the message goes first.
-            _ = try? await host.request(.showHUD("Sound \(direction.rawValue): \(name ?? uid)"))
-            _ = try? await host.request(.closePalette)
+            await host.close(hud: "Sound \(direction.rawValue): \(name ?? uid)")
         } catch {
-            _ = try? await host.request(.showHUD(Self.message(for: error)))
+            await host.showHUD(explain(error))
             await show(on: host)
         }
     }
@@ -71,14 +63,5 @@ struct DevicePicker: Command {
             emptyState: .init(
                 kind: devices.isEmpty ? .noData : .noMatches,
                 title: "No \(direction.rawValue) devices"))
-    }
-
-    private static func message(for error: any Error) -> String {
-        switch error {
-        case ExtensionWire.HostCallError.deviceUnavailable: "That device is no longer available."
-        case ExtensionWire.HostCallError.permissionOff: "macOS didn't allow the change."
-        case ExtensionWire.HostCallError.failure(let message): message
-        default: "Core Audio couldn't complete the request."
-        }
     }
 }

@@ -1,28 +1,65 @@
+import Foundation
+
 /// One entry of the manifest's `commands`.
 public protocol Command: Sendable {
-    /// Draws the current screen: at start, and again when Tinycast shows another one.
+    /// Draws the current screen: at start, and again when Tinycast shows another one. A command
+    /// without a screen does its work here and calls `finish`.
     func show(on host: Host) async
     func handle(_ input: ExtensionWire.Input, on host: Host) async
+    /// The picture for a `.deferred` image, as a path in the data folder.
+    func image(for key: String) async -> String?
+}
+
+extension Command {
+    public func handle(_ input: ExtensionWire.Input, on host: Host) async {}
+    public func image(for key: String) async -> String? { nil }
+}
+
+/// A command that does one thing and ends.
+public struct Action: Command {
+    private let perform: @Sendable (Host) async throws -> String?
+
+    /// `perform` returns the message to show.
+    public init(_ perform: @escaping @Sendable (Host) async throws -> String?) {
+        self.perform = perform
+    }
+
+    public func show(on host: Host) async {
+        do {
+            host.finish(hud: try await perform(host))
+        } catch {
+            host.finish(hud: explain(error))
+        }
+    }
 }
 
 extension Host {
     /// Runs the command Tinycast asks for until it says stop. Messages are handled in order, so an
-    /// action that arrived before `stop` completes.
-    public func run(_ commands: [String: any Command]) async {
-        var command: (any Command)?
+    /// action that arrived before `stop` completes. Images load beside them.
+    public func run(_ command: (ExtensionWire.Start) -> (any Command)?) async {
+        var running: (any Command)?
         for await message in messages {
             switch message {
             case .start(let start):
-                command = commands[start.command]
-                guard let command else {
+                running = command(start)
+                guard let running else {
                     finish(hud: "This extension has no command named \(start.command).")
                     return
                 }
-                await command.show(on: self)
+                await running.show(on: self)
             case .screen:
-                await command?.show(on: self)
+                await running?.show(on: self)
             case .event(let event):
-                await command?.handle(event.input, on: self)
+                if case .loadImage(let id, let key) = event.input {
+                    // A nil key cancels a load, which still gets the reply from its own task.
+                    guard let key, let running else { continue }
+                    Task {
+                        let path = await running.image(for: key)
+                        send(.image(.init(id: id, screenToken: event.screenToken, path: path)))
+                    }
+                } else {
+                    await running?.handle(event.input, on: self)
+                }
             case .reply:
                 break
             case .stop:

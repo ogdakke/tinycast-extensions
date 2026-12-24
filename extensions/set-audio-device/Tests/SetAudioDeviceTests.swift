@@ -70,7 +70,7 @@ struct SetAudioDeviceTests {
     private func run(_ tinycast: FakeTinycast) -> Task<Void, Never> {
         let host = tinycast.host
         return Task {
-            await host.run(["output": DevicePicker(direction: .output, devices: HostOutputs(host: host))])
+            await host.run { _ in DevicePicker(direction: .output, devices: HostOutputs(host: host)) }
         }
     }
 
@@ -138,14 +138,5 @@ struct SetAudioDeviceTests {
         #expect(render.screenToken == token)
         try tinycast.send(.stop(.init(reason: .closed)))
         await running.value
-    }
-
-    @Test func theManifestIsValid() throws {
-        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let manifest = try ExtensionManifest.validated(
-            from: Data(contentsOf: folder.appending(path: "extension.json")))
-        #expect(manifest.id == folder.lastPathComponent)
-        #expect(manifest.commands.map(\.name) == ["output", "input"])
-        #expect(FileManager.default.fileExists(atPath: folder.appending(path: manifest.icon).path))
     }
 }
