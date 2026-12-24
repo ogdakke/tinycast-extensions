@@ -11,7 +11,7 @@ await host.run { start in
     return switch start.command {
     case "pick":
         Action { host in try await picker.pick(on: host).map { "Copied \($0)" } }
-    case "colors": 
+    case "colors":
         ColorHistory(picker: picker, favorites: favorites, dataFolder: start.dataFolder, copying: copying)
     case "convert": Converter(text: start.arguments?["color"] ?? "", copying: copying)
     case "menu": ColorMenu(history: history, favorites: favorites, copying: copying)

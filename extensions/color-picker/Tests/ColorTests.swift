@@ -31,7 +31,7 @@ struct ColorTests {
         #expect(Color(text: text)?.hex == hex)
     }
 
-    @Test(arguments: ["", "red", "rgb(1, 2)", "rgb(a, b, c)", "#12345"])
+    @Test(arguments: ["", "red", "rgb(1, 2)", "rgb(a, b, c)", "rgb(nan, nan, nan)", "hsl(inf, 1, 1)", "#12345"])
     func refusesTypedText(_ text: String) {
         #expect(Color(text: text) == nil)
     }

@@ -47,7 +47,8 @@ struct Color: Codable, Equatable, Sendable {
         }
         guard let match = text.wholeMatch(of: /(rgb|hsl)a?\((.+)\)/) else { return nil }
         let parts = match.2.split { ", /".contains($0) }.map(String.init)
-        let values = parts.compactMap { Double($0.replacing(/(%|deg)$/, with: "")) }
+        // `Double` also reads `nan` and `inf`, which no byte can hold.
+        let values = parts.compactMap { Double($0.replacing(/(%|deg)$/, with: "")) }.filter(\.isFinite)
         guard parts.count == values.count, (3...4).contains(values.count) else { return nil }
         if match.1 == "hsl" {
             self.init(hue: values[0], saturation: values[1] / 100, lightness: values[2] / 100)

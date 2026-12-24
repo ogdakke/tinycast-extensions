@@ -58,8 +58,11 @@ actor DocsSearch: Command {
         do {
             guard let source = Article.source(of: path) else { throw Problem("This page can only be read in a browser.") }
             let text = String(decoding: try await Web.data(from: source), as: UTF8.self)
+            // Escape may have left this screen while the page loaded.
+            guard host.screen == path else { return }
             host.render(.detail(.init(markdown: Article.markdown(from: text, at: path), actions: actions)))
         } catch {
+            guard host.screen == path else { return }
             host.render(.detail(.init(markdown: "### Couldn't load this page\n\n\(explain(error))", actions: actions)))
         }
     }

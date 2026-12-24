@@ -54,8 +54,12 @@ actor PackageList: Command {
         else { return host.render(.list(await list())) }
         host.render(.detail(detail(of: package, nil)))
         do {
-            host.render(.detail(detail(of: package, try await Brew(path: brewPath).details(of: package))))
+            let info = try await Brew(path: brewPath).details(of: package)
+            // Escape may have left this screen while brew was busy.
+            guard host.screen == id else { return }
+            host.render(.detail(detail(of: package, info)))
         } catch {
+            guard host.screen == id else { return }
             host.render(.failure("Couldn't load the details", error, retry: Self.retry))
         }
     }

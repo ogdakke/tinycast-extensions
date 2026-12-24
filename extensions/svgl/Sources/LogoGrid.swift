@@ -82,17 +82,13 @@ actor LogoGrid: Command {
     private func grid() -> ExtensionUI.Grid {
         let categories = Set(logos.flatMap(\.categories)).sorted()
         let pins = pinned.load() ?? []
-        let sections =
-            [Self.pinnedID, Self.recentID].compactMap { section($0, pins) }
-            + (filter == Self.everything ? categories : [filter]).compactMap { section($0, pins) }
         // Pinned and recent logos are sections of the whole list, and filters of their own.
-        let shown = filter == Self.everything ? sections : sections.filter { $0.title == Self.title(of: filter) }
-        let names = [Self.everything, Self.pinnedID, Self.recentID] + categories
+        let names = [Self.pinnedID, Self.recentID] + categories
         return .init(
-            sections: shown,
+            sections: (filter == Self.everything ? names : [filter]).compactMap { section($0, pins) },
             columns: Self.columns,
             searchPlaceholder: "Search \(logos.count) logos",
-            filter: .init(title: "Category", options: names.map { .init(id: $0, title: Self.title(of: $0)) }),
+            filter: .init(title: "Category", options: ([Self.everything] + names).map { .init(id: $0, title: Self.title(of: $0)) }),
             emptyState: .init(kind: .noMatches, title: "No matching logos"),
             layout: .init(inset: Self.inset))
     }
