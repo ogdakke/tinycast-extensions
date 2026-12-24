@@ -6,6 +6,9 @@ import Foundation
 actor LogoGrid: Command {
     private static let retry = "retry"
     private static let everything = "all"
+    private static let columns = 6
+    /// Points on each side of a logo, about a quarter of its tile.
+    private static let inset = 27.0
     private static let day: TimeInterval = 86_400
 
     private let file: StoredFile<[Logo]>
@@ -21,7 +24,7 @@ actor LogoGrid: Command {
     func show(on host: Host) async {
         if logos.isEmpty, let saved = file.load(newerThan: Self.day) { logos = saved }
         if logos.isEmpty {
-            host.render(.grid(.init(sections: [], columns: 5, isLoading: true)))
+            host.render(.grid(.init(sections: [], columns: Self.columns, isLoading: true)))
             do {
                 logos = try JSONDecoder().decode(
                     [Logo].self, from: await Web.data(from: URL(string: "https://api.svgl.app")!))
@@ -62,14 +65,14 @@ actor LogoGrid: Command {
         let names = Set(logos.flatMap(\.categories)).sorted()
         return .init(
             sections: [.init(items: shown.map(Self.item))],
-            columns: 5,
+            columns: Self.columns,
             searchPlaceholder: "Search \(shown.count) logos",
             filter: .init(
                 title: "Category",
                 options: [.init(id: Self.everything, title: "All Categories")]
                     + names.map { .init(id: $0, title: $0) }),
             emptyState: .init(kind: .noMatches, title: "No matching logos"),
-            layout: .init(inset: 0.2))
+            layout: .init(inset: Self.inset))
     }
 
     private static func item(for logo: Logo) -> ExtensionUI.Grid.Item {
