@@ -36,6 +36,10 @@ Create the signing identity in Tinycast's `docs/signing.md`, section 1, then bui
 `docs/development.md` describes. In Tinycast Dev, open **Settings › Extensions** and turn on
 **Enable Extensions** and **Run bundles from the developer folder**.
 
+If you have an Apple Development certificate, you can skip the signing identity and pass
+`CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM=<team ID>` to `xcodebuild` instead. Either
+way, sign every build with the same identity, so macOS keeps the app's permissions.
+
 ## Build an extension
 
 ```sh
